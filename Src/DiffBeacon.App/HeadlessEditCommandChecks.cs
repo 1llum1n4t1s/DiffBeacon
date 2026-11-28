@@ -115,7 +115,7 @@ internal static class HeadlessEditCommandChecks
             clipboard.Text = null;
             var copyItem = context?.Items.OfType<MenuItem>().FirstOrDefault(item => item.Header as string == "コピー(_C)");
             copyItem?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent)); Dispatcher.UIThread.RunJobs();
-            check("edit context menu lists WinMerge items and copies", contextHeaders.SequenceEqual(["選択した行を右側にコピー", "選択した行を左側にコピー", "選択した差異(左側)をクリップボードへコピー", "選択した差異(右側)をクリップボードへコピー", "行内差異を選択(_D)", "フィルターに追加(_F)", "元に戻す(_U)", "やり直し(_R)", "切り取り(_T)", "コピー(_C)", "貼り付け(_P)", "スクリプト(_S)", "移動(_G)...", "定義へ移動(_D)", "開く(_E)"])
+            check("edit context menu lists WinMerge items and copies", contextHeaders.SequenceEqual(["選択した行を右側にコピー", "選択した行を左側にコピー", "選択した差異(左側)をクリップボードへコピー", "選択した差異(右側)をクリップボードへコピー", "行内差異を選択(_D)", "フィルターに追加(_F)", "元に戻す(_U)", "やり直し(_R)", "切り取り(_T)", "コピー(_C)", "貼り付け(_P)", "スクリプト(_S)", "移動(_G)...", "定義へ移動(_D)", "移動行に移動", "開く(_E)"])
                 && clipboard.Text == "three", $"{string.Join("|", contextHeaders)} clip={Escape(clipboard.Text)}");
 
             // 行番号付きコピー: 左のゴースト行を飛ばし、本物の行番号と改行を残す。

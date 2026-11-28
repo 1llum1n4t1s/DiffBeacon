@@ -25,10 +25,21 @@ internal sealed class LocationPane : Control
     private static readonly IBrush ViewportFill = new SolidColorBrush(Color.FromArgb(48, 64, 96, 224));
     private static readonly IPen ViewportOutline = new Pen(new SolidColorBrush(Color.FromRgb(64, 96, 224)), 1);
 
+    private static readonly IPen MovedPen = new Pen(WinMergeColors.MovedBlock, 1);
+    private static readonly IPen SelectedMovedPen = new Pen(WinMergeColors.SelectedMovedBlock, 1);
+
     private IReadOnlyList<DiffRow> _rows = [];
     private IReadOnlyList<DiffBlock> _blocks = [];
+    private IReadOnlyList<MovedSpan> _moved = [];
     private int _currentBlock = -1;
     private double _viewportTop, _viewportHeight;
+    private double _lastPointerY;
+
+    /// <summary>本家のクリックでカーソルを移動。既定は移動する。</summary>
+    internal bool MoveCursorOnClick { get; set; } = true;
+    /// <summary>右クリックした位置。メニューの「行 N に移動」が使う。</summary>
+    internal double LastPointerY => _lastPointerY;
+    internal int MovedSpanCount => _moved.Count;
 
     public LocationPane()
     {
@@ -48,6 +59,7 @@ internal sealed class LocationPane : Control
     {
         _rows = diff?.Rows ?? [];
         _blocks = diff?.Blocks ?? [];
+        _moved = diff?.MovedSpans ?? [];
         _currentBlock = -1;
         InvalidateVisual();
     }
@@ -96,6 +108,7 @@ internal sealed class LocationPane : Control
                 context.FillRectangle(brush, new Rect(bars[side].X + 1, top, bars[side].Width - 2, blockHeight));
             }
         }
+        DrawMoved(context, bars, lineHeight);
         if (_rows.Count == 0 || barHeight <= 0) return;
         var indicatorTop = YOffset + _viewportTop * barHeight;
         var indicatorHeight = Math.Max(IndicatorMinHeight, _viewportHeight * barHeight);
@@ -107,22 +120,72 @@ internal sealed class LocationPane : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        _lastPointerY = e.GetPosition(this).Y;
+        var point = e.GetCurrentPoint(this);
+        if (!point.Properties.IsLeftButtonPressed || !MoveCursorOnClick) return;
         e.Pointer.Capture(this);
-        RequestRowAt(e.GetPosition(this).Y);
+        RequestRowAt(_lastPointerY);
         e.Handled = true;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        if (ReferenceEquals(e.Pointer.Captured, this) && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) RequestRowAt(e.GetPosition(this).Y);
+        _lastPointerY = e.GetPosition(this).Y;
+        if (ReferenceEquals(e.Pointer.Captured, this) && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && MoveCursorOnClick)
+            RequestRowAt(_lastPointerY);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
         if (ReferenceEquals(e.Pointer.Captured, this)) e.Pointer.Capture(null);
+    }
+
+    /// <summary>移動行を移動色で塗り、左右の位置を曲線で結ぶ。</summary>
+    private void DrawMoved(DrawingContext context, Rect[] bars, double lineHeight)
+    {
+        if (_moved.Count == 0 || lineHeight <= 0) return;
+        foreach (var span in _moved)
+        {
+            var left = RowOfLine(span.LeftLine, true);
+            var right = RowOfLine(span.RightLine, false);
+            if (left < 0 || right < 0) continue;
+            var selected = BlockOf(left) == _currentBlock || BlockOf(right) == _currentBlock;
+            var brush = selected ? WinMergeColors.SelectedMovedBlock : WinMergeColors.MovedBlock;
+            var pen = selected ? SelectedMovedPen : MovedPen;
+            var leftTop = YOffset + left * lineHeight;
+            var rightTop = YOffset + right * lineHeight;
+            var height = Math.Max(1, span.Count * lineHeight);
+            context.FillRectangle(brush, new Rect(bars[0].X + 1, leftTop, bars[0].Width - 2, height));
+            context.FillRectangle(brush, new Rect(bars[1].X + 1, rightTop, bars[1].Width - 2, height));
+            var start = new Point(bars[0].Right, leftTop + height / 2);
+            var end = new Point(bars[1].Left, rightTop + height / 2);
+            var middle = (start.X + end.X) / 2;
+            var geometry = new StreamGeometry();
+            using (var figure = geometry.Open())
+            {
+                figure.BeginFigure(start, false);
+                figure.CubicBezierTo(new(middle, start.Y), new(middle, end.Y), end);
+            }
+            context.DrawGeometry(null, pen, geometry);
+        }
+    }
+
+    /// <summary>1始まりの行番号が載っている整列行。</summary>
+    private int RowOfLine(int line, bool left)
+    {
+        for (var index = 0; index < _rows.Count; index++)
+            if ((left ? _rows[index].LeftLineNumber : _rows[index].RightLineNumber) == line) return index;
+        return -1;
+    }
+
+    /// <summary>整列行を含む差分ブロック。無ければ -1。</summary>
+    private int BlockOf(int row)
+    {
+        foreach (var block in _blocks)
+            if (row >= block.RowStart && row < block.RowStart + block.RowCount) return block.Index;
+        return -1;
     }
 
     /// <summary>ペイン内の Y 座標を整列行へ変換する。自己検証からも同じ変換で操作を再現する。</summary>

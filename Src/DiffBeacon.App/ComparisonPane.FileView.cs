@@ -144,12 +144,51 @@ public sealed partial class ComparisonPane
                      "SystemControlHighlightListAccentHighBrush", "SystemControlHighlightListLowBrush", "SystemControlHighlightListMediumBrush" })
             DiffList.Resources[key] = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
         _locationPane.RowRequested += ScrollDiffListToRow;
+        if (_owner is MainWindow window) _locationPane.MoveCursorOnClick = window.MoveCursorOnClick;
+        _locationPane.ContextMenu = BuildLocationMenu();
         var host = new DockPanel();
         _displayFilterBar = BuildDisplayFilterBar();
         DockPanel.SetDock(_displayFilterBar, Dock.Top);
         host.Children.Add(_displayFilterBar);
         host.Children.Add(root);
         return host;
+    }
+
+    /// <summary>本家のロケーションペインの右クリック（IDR_POPUP_LOCATIONBAR）。</summary>
+    private ContextMenu BuildLocationMenu()
+    {
+        MenuItem Entry(string msgid, Action action)
+        {
+            var item = new MenuItem { Header = UiText.Menu(msgid), Tag = msgid };
+            item.Click += (_, _) => action();
+            return item;
+        }
+        var goToLine = Entry("G&o to Diff", () => _locationPane.RequestRowAt(_locationPane.LastPointerY));
+        var goTo = Entry("&Go to...\tCtrl+G", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoTo));
+        var definition = Entry("Go to &Definition\tF12", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoToDefinition));
+        var moveCursor = new MenuItem { Header = UiText.Menu("Move Cursor on &Click"), Tag = "Move Cursor on &Click", ToggleType = MenuItemToggleType.CheckBox, IsChecked = _locationPane.MoveCursorOnClick };
+        moveCursor.Click += (_, _) => { if (_owner is MainWindow window) window.SetMoveCursorOnClick(moveCursor.IsChecked == true); };
+        var none = new MenuItem { Header = UiText.Menu("&No Moved Blocks"), Tag = "&No Moved Blocks", ToggleType = MenuItemToggleType.Radio };
+        var all = new MenuItem { Header = UiText.Menu("&All Moved Blocks"), Tag = "&All Moved Blocks", ToggleType = MenuItemToggleType.Radio };
+        none.Click += (_, _) => { if (_owner is MainWindow window) _ = window.SetDetectMovedBlocksAsync(false); };
+        all.Click += (_, _) => { if (_owner is MainWindow window) _ = window.SetDetectMovedBlocksAsync(true); };
+        var menu = new ContextMenu
+        {
+            Items = { goToLine, goTo, definition, new Separator(), moveCursor, new Separator(), none, all },
+        };
+        menu.Opening += (_, _) =>
+        {
+            var row = _locationPane.RowAt(_locationPane.LastPointerY);
+            int? line = row >= 0 && CurrentDiff is { } diff && row < diff.Rows.Count
+                ? diff.Rows[row].LeftLineNumber ?? diff.Rows[row].RightLineNumber : null;
+            goToLine.Header = line is int number ? UiText.Menu("G&o to Line %1").Replace("%1", number.ToString()) : UiText.Menu("G&o to Diff");
+            goToLine.IsEnabled = line is not null;
+            moveCursor.IsChecked = _locationPane.MoveCursorOnClick;
+            var detect = (_owner as MainWindow)?.DetectMovedBlocks == true;
+            none.IsChecked = !detect;
+            all.IsChecked = detect;
+        };
+        return menu;
     }
 
     private static TextBlock HeaderPathText(string name) => new()

@@ -190,6 +190,45 @@ internal static class HeadlessFrameChecks
                 && previous2 == pending[(start + 1) % 3] && previous3 == pending[start], $"start={start} {previous1},{previous2},{previous3} of {string.Join(",", pending)}");
         }
 
+        // 移動行。既定は検出しない。ロケーションペインのメニューで有効にすると、本家の移動色になり、移動先へ跳ぶ。
+        var moveLeft = Path.Combine(output, "moved-left.txt");
+        var moveRight = Path.Combine(output, "moved-right.txt");
+        File.WriteAllText(moveLeft, "anchor\nalpha\nbeta\nz1\nz2\nz3\ntail\n", new UTF8Encoding(false));
+        File.WriteAllText(moveRight, "anchor\nz1\nz2\nz3\ntail\nalpha\nbeta\n", new UTF8Encoding(false));
+        Dialogs.ConfirmationShown = dialog =>
+        {
+            var ok = dialog.GetVisualDescendants().OfType<Avalonia.Controls.Button>().First(button => button.Content as string == "続行");
+            ok.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        };
+        try
+        {
+        pane.BasePath.Text = "";
+        pane.LeftPath.Text = moveLeft; pane.RightPath.Text = moveRight;
+        pump(pane.ComparePathsAsync());
+        check("frame moved blocks stay off until enabled", pane.CurrentDiff?.MovedSpans.Count == 0 && !window.DetectMovedBlocks, pane.CurrentDiff?.MovedSpans.Count.ToString() ?? "null");
+        var locationMenu = pane.Location.ContextMenu?.Items.OfType<MenuItem>().Select(item => item.Tag as string).ToArray() ?? [];
+        check("frame location menu matches WinMerge", locationMenu.SequenceEqual(["G&o to Diff", "&Go to...\tCtrl+G", "Go to &Definition\tF12", "Move Cursor on &Click", "&No Moved Blocks", "&All Moved Blocks"]),
+            string.Join("|", locationMenu));
+        pump(window.SetDetectMovedBlocksAsync(true));
+        pump(pane.ComparePathsAsync());
+        var orange = Avalonia.Media.Color.FromRgb(228, 155, 82);
+        var span = pane.CurrentDiff?.MovedSpans.Count == 1 ? pane.CurrentDiff.MovedSpans[0] : default;
+        check("frame moved lines use WinMerge orange", span.LeftLine == 2 && span.RightLine == 6 && span.Count == 2 && pane.Location.MovedSpanCount == 1
+            && pane.DiffEditorLineColors().Contains(orange), $"{span.LeftLine},{span.RightLine},{span.Count} colors={Describe(pane.DiffEditorLineColors())}");
+        pane.FocusDiffEditorRealLine(0, 1); Dispatcher.UIThread.RunJobs();
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.GoToMovedLine));
+        check("frame go to moved line jumps to the peer", pane.DiffEditorCaretLineText(2) == "alpha", pane.DiffEditorCaretLineText(2));
+        File.WriteAllText(moveLeft, "a\nx\na\n", new UTF8Encoding(false));
+        File.WriteAllText(moveRight, "a\na\ny\n", new UTF8Encoding(false));
+        pump(pane.ComparePathsAsync());
+        check("frame repeated lines are not moved blocks", pane.CurrentDiff?.MovedSpans.Count == 0, pane.CurrentDiff?.MovedSpans.Count.ToString() ?? "null");
+        window.SetMoveCursorOnClick(false);
+        check("frame location click-to-move can be turned off", !window.MoveCursorOnClick && !pane.Location.MoveCursorOnClick, "");
+        window.SetMoveCursorOnClick(true);
+        pump(window.SetDetectMovedBlocksAsync(false));
+        }
+        finally { Dialogs.ConfirmationShown = null; }
+
         Button Button(string image) => buttons.Single(button => button.Name == "frame-toolbar-" + image);
         Avalonia.Media.Color[] RowColors()
         {

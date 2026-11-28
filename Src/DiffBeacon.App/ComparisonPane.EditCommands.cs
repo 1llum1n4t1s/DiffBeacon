@@ -430,13 +430,61 @@ public sealed partial class ComparisonPane
                 new Separator(),
                 Command("&Go to...\tCtrl+G", "Ctrl+G", FrameCommand.GoTo),
                 Command("Go to &Definition\tF12", "F12", FrameCommand.GoToDefinition),
+                MovedLineItem(side, false),
+                MovedLineItem(side, true),
                 MenuPopupOpen(),
             },
         };
         // 右クリックしたペインを対象にする（本家は右クリックしたビューのメニューを出す）。
-        menu.Opening += (_, _) => { _activeLineBookmarkSide = side.SourceSide; UpdateSelectedDiffCopyMenu(); };
+        menu.Opening += (_, _) => { _activeLineBookmarkSide = side.SourceSide; UpdateSelectedDiffCopyMenu(); UpdateMovedLineMenu(menu, side.SourceSide); };
         side.View.ContextMenu = menu;
         UpdateSelectedDiffCopyMenu();
+
+        MenuItem MovedLineItem(DiffEditorSide owner, bool middleToRight)
+        {
+            var msgid = middleToRight ? "Go to Moved Line Between Middle and Right\tCtrl+Alt+G" : "Go to Moved Line\tCtrl+Shift+G";
+            var item = Command(msgid, middleToRight ? null : "Ctrl+Shift+G", middleToRight ? FrameCommand.GoToMovedLineRight : FrameCommand.GoToMovedLine);
+            item.Name = middleToRight ? "moved-line-right" : "moved-line-left";
+            item.IsVisible = !middleToRight && owner.SourceSide != 1;
+            return item;
+        }
+    }
+
+    /// <summary>二者では「移動行に移動」だけを出し、キャレットが移動行のときだけ有効にする。</summary>
+    private void UpdateMovedLineMenu(ContextMenu menu, int side)
+    {
+        var three = _diffDisplay.ThreeWay;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            if (item.Name == "moved-line-left")
+            {
+                item.IsVisible = three ? side != 2 : side != 1;
+                item.Header = UiText.Menu(three ? "Go to Moved Line Between Left and Middle\tCtrl+Shift+G" : "Go to Moved Line\tCtrl+Shift+G");
+                item.IsEnabled = MovedPeer(side, false) is not null;
+            }
+            else if (item.Name == "moved-line-right")
+            {
+                item.IsVisible = three && side != 0;
+                item.IsEnabled = MovedPeer(side, true) is not null;
+            }
+        }
+    }
+
+    /// <summary>キャレットの行の移動先。検出していない、または移動行でなければ null。</summary>
+    private int? MovedPeer(int side, bool middleToRight)
+    {
+        if ((_owner as MainWindow)?.DetectMovedBlocks != true || CurrentDiff is not { } diff) return null;
+        if (side < 0 || side >= _diffViews.Length) return null;
+        var line = _diffViews[side].LineNumberOfDisplay(_diffViews[side].View.TextArea.Caret.Line);
+        if (line is not int current) return null;
+        foreach (var row in diff.Rows)
+        {
+            if (!middleToRight && side == _diffDisplay.PairLeft && row.LeftLineNumber == current) return row.MovedLeftPeer;
+            if (!middleToRight && side == _diffDisplay.PairRight && row.RightLineNumber == current) return row.MovedRightPeer;
+            if (middleToRight && side == 1 && row.RightLineNumber == current) return row.MovedRightPeer;
+            if (middleToRight && side == 2 && row.LeftLineNumber == current) return row.MovedLeftPeer;
+        }
+        return null;
     }
 
     /// <summary>headless検証用: その側の本文の右クリックメニュー。</summary>

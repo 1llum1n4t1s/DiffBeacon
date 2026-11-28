@@ -79,6 +79,14 @@ public sealed partial class ComparisonPane
     /// <summary>headless検証用: フォーカスのあるペインで選択中の文字列。</summary>
     internal string DiffEditorSelectedText(int side) => _diffViews[side].View.SelectedText;
 
+    /// <summary>キャレットがある表示行の本文。移動行の移動先を自己検証する。</summary>
+    internal string DiffEditorCaretLineText(int side)
+    {
+        var view = _diffViews[side].View;
+        var line = view.Document.GetLineByNumber(Math.Clamp(view.TextArea.Caret.Line, 1, view.Document.LineCount));
+        return view.Document.GetText(line.Offset, line.Length);
+    }
+
     /// <summary>headless検証用: マージ結果で選択中の区間の ID（コンフリクトの移動先）。</summary>
     internal int? SelectedMergeSectionId => (_mergeSections.SelectedItem as SectionChoice)?.Id;
 }

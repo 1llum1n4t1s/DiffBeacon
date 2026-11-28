@@ -70,7 +70,9 @@ internal static partial class HeadlessViewOptionsChecks
                 && root.GetProperty("showUniqueLeftItems").GetBoolean() && root.GetProperty("showUniqueMiddleItems").GetBoolean()
                 && root.GetProperty("showUniqueRightItems").GetBoolean() && root.GetProperty("showSkippedItems").GetBoolean()
                 && root.GetProperty("showBinaryFiles").GetBoolean()
-                && root.EnumerateObject().Count() == 35, text);
+                && root.GetProperty("detectMovedBlocks").GetBoolean() == false
+                && root.GetProperty("moveCursorOnClick").GetBoolean()
+                && root.EnumerateObject().Count() == 37, text);
         }
 
         var bytes = File.ReadAllBytes(path);
@@ -107,7 +109,8 @@ internal static partial class HeadlessViewOptionsChecks
         var defaults = new TextViewOptionsStore(empty).Current;
         check("view settings empty object uses defaults", defaults is { ZoomSteps: 0, ViewWhitespace: false, ViewEndOfLine: false, ViewLineDifferences: true,
             ViewLineNumbers: true, ViewMargins: true, ShowToolbar: true, ShowIdenticalItems: true, ShowDifferentItems: true,
-            ShowUniqueLeftItems: true, ShowUniqueMiddleItems: true, ShowUniqueRightItems: true, ShowSkippedItems: true, ShowBinaryFiles: true, OcrCommand: "" } && new TextViewOptionsStore(empty).Diagnostic is null, defaults.ToString());
+            ShowUniqueLeftItems: true, ShowUniqueMiddleItems: true, ShowUniqueRightItems: true, ShowSkippedItems: true, ShowBinaryFiles: true, OcrCommand: "",
+            DetectMovedBlocks: false, MoveCursorOnClick: true } && new TextViewOptionsStore(empty).Diagnostic is null, defaults.ToString());
         var partial = new TextViewOptionsStore(Seed(folder, "partial.json", "{\"viewWhitespace\":true,\"zoomSteps\":-7}")).Current;
         var maximum = new TextViewOptionsStore(Seed(folder, "maximum.json", "{\"zoomSteps\":68}"));
         check("view settings partial file keeps other defaults and accepts the zoom limits", partial is { ViewWhitespace: true, ZoomSteps: -7, ViewLineDifferences: true,

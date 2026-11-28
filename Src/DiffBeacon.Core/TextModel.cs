@@ -65,6 +65,8 @@ public sealed record ComparisonOptions
     public string? IgnoreLinePattern { get; init; }
     public bool IgnoreFinalNewLine { get; init; }
     public bool CompareLineEndings { get; init; }
+    /// <summary>本家 Settings/MovedBlocks。既定は検出しない。</summary>
+    public bool DetectMovedBlocks { get; init; }
     public bool InlineCharacterLevel { get; init; } = true;
     public bool BreakOnSeparators { get; init; } = true;
     public string WordBreakSeparators { get; init; } = DefaultWordBreakSeparators;
@@ -122,7 +124,14 @@ public sealed record DiffRow(int? LeftLineNumber, int? RightLineNumber, string? 
     public IReadOnlyList<InlineSpan> LeftSpans { get; init; } = [];
     public IReadOnlyList<InlineSpan> RightSpans { get; init; } = [];
     public bool IsIgnored { get; init; }
+    /// <summary>左の行が移動したときの、右の相手行（1始まり）。</summary>
+    public int? MovedLeftPeer { get; init; }
+    /// <summary>右の行が移動したときの、左の相手行（1始まり）。</summary>
+    public int? MovedRightPeer { get; init; }
 }
+
+/// <summary>左右で同じ順に移動した連続行。行番号は1始まり。</summary>
+public readonly record struct MovedSpan(int LeftLine, int RightLine, int Count);
 public sealed record DiffBlock(int Index, int RowStart, int RowCount, int LeftStart,
     int LeftCount, int RightStart, int RightCount);
 public sealed record TextSyncPoint(int LeftLineNumber, int RightLineNumber);
@@ -135,6 +144,8 @@ public sealed record DiffResult(string LeftText, string RightText, IReadOnlyList
     public int LineWorkUsed { get; init; }
     public bool LineFallback { get; init; }
     public string? LineFallbackReason { get; init; }
+    /// <summary>移動ブロック。検出しない比較では空。</summary>
+    public IReadOnlyList<MovedSpan> MovedSpans { get; init; } = [];
 }
 
 internal readonly record struct TextLine(string Content, string Ending)

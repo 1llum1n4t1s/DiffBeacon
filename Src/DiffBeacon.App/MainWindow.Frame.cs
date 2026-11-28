@@ -598,6 +598,8 @@ public sealed partial class MainWindow
     private bool _showUniqueRightItems = true;
     private bool _showSkippedItems = true;
     private bool _showBinaryFiles = true;
+    private bool _detectMovedBlocks;
+    private bool _moveCursorOnClick = true;
     private bool _tabBarOnTitleBar;
     private string _externalEditorCommand = "";
     private string _ocrCommand = "";
@@ -867,7 +869,7 @@ public sealed partial class MainWindow
     // 本家と同じく、表示メニューの設定は変えるたびに保存する。失敗しても表示はそのまま使い、理由を状態欄へ出す。
     private void SaveViewMenuOptions()
     {
-        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _ocrCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems, _showBinaryFiles))) return;
+        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _ocrCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems, _showBinaryFiles, _detectMovedBlocks, _moveCursorOnClick))) return;
         if (_sessions.Count > 0) ActivePane.ShowViewOptionsStatus(TextViewOptionsStorage.Diagnostic + " 表示はこの起動の間だけ変えています。");
     }
 
@@ -900,6 +902,30 @@ public sealed partial class MainWindow
     private void SetShowSkippedItems(bool value) => SetFolderRowFilter(ref _showSkippedItems, value);
     /// <summary>バイナリファイルを一覧に出す。</summary>
     private void SetShowBinaryFiles(bool value) => SetFolderRowFilter(ref _showBinaryFiles, value);
+
+    /// <summary>本家 Settings/MovedBlocks。変えたら開き直して保存する。</summary>
+    internal bool DetectMovedBlocks => _detectMovedBlocks;
+
+    /// <summary>本家のロケーションペインで、クリックした位置へ本文を動かす。</summary>
+    internal bool MoveCursorOnClick => _moveCursorOnClick;
+
+    /// <summary>移動ブロックの検出を切り替え、開いている本文を比較し直す。</summary>
+    internal Task SetDetectMovedBlocksAsync(bool value)
+    {
+        if (_detectMovedBlocks == value) return Task.CompletedTask;
+        _detectMovedBlocks = value;
+        SaveViewMenuOptions();
+        return Task.WhenAll(SessionPanes.Select(pane => pane.RescanTextAsync()));
+    }
+
+    /// <summary>クリックでカーソルを移動するかを切り替え、保存する。</summary>
+    internal void SetMoveCursorOnClick(bool value)
+    {
+        if (_moveCursorOnClick == value) return;
+        _moveCursorOnClick = value;
+        foreach (var pane in SessionPanes) pane.Location.MoveCursorOnClick = value;
+        SaveViewMenuOptions();
+    }
 
     /// <summary>フォルダー一覧の表示切替を記憶し、開いている一覧を作り直して保存する。</summary>
     private void SetFolderRowFilter(ref bool field, bool value)
@@ -983,6 +1009,8 @@ public sealed partial class MainWindow
             (Key.F, false, true, false) when textSearch => FrameCommand.Find,
             (Key.H, false, true, false) when textSearch => FrameCommand.Replace,
             (Key.G, false, true, false) when textSearch => FrameCommand.GoTo,
+            (Key.G, false, true, true) when textSearch => FrameCommand.GoToMovedLine,
+            (Key.G, true, true, false) when textSearch => FrameCommand.GoToMovedLineRight,
             (Key.F3, false, false, false) when textSearch => FrameCommand.FindNext,
             (Key.F3, false, false, true) when textSearch => FrameCommand.FindPrevious,
             (Key.F3, false, true, false) when textSearch => FrameCommand.FindSelectedNext,

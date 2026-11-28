@@ -476,6 +476,32 @@ public sealed partial class ComparisonPane
     /// <summary>定義へ移動する記号索引は無い。</summary>
     internal void GoToDefinition() => _status.Text = "定義へ移動する言語サービスはありません。";
 
+    /// <summary>本家の移動行へ移動。二者では左右、三者の右側の項目は中央と右。</summary>
+    internal void GoToMovedLine(bool middleToRight)
+    {
+        if ((_owner as MainWindow)?.DetectMovedBlocks != true || CurrentDiff is not { } diff) return;
+        var side = ActiveDiffSide;
+        if (middleToRight)
+        {
+            if (!_diffDisplay.ThreeWay || side == 0) return;
+        }
+        else if (side == 2 && _diffDisplay.ThreeWay) return;
+        var view = _diffViews[side];
+        var line = view.LineNumberOfDisplay(view.View.TextArea.Caret.Line);
+        if (line is not int current) return;
+        int? peer = null;
+        var peerSide = middleToRight ? side == 1 ? 2 : 1 : side == 0 ? _diffDisplay.PairRight : _diffDisplay.PairLeft;
+        foreach (var row in diff.Rows)
+        {
+            if (!middleToRight && side == _diffDisplay.PairLeft && row.LeftLineNumber == current) peer = row.MovedLeftPeer;
+            else if (!middleToRight && side == _diffDisplay.PairRight && row.RightLineNumber == current) peer = row.MovedRightPeer;
+            else if (middleToRight && side == 1 && row.RightLineNumber == current) peer = row.MovedRightPeer;
+            else if (middleToRight && side == 2 && row.LeftLineNumber == current) peer = row.MovedLeftPeer;
+            if (peer is not null) break;
+        }
+        if (peer is int target) FocusDiffEditorRealLine(peerSide, target - 1);
+    }
+
     /// <summary>比較した実在ファイルを、外枠の最近使った一覧へ足す。</summary>
     private void NoteOpenedPaths()
     {

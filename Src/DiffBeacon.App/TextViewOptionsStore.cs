@@ -74,6 +74,10 @@ internal sealed record TextViewSettings
     public bool ShowSkippedItems { get; init; } = true;
     /// <summary>フォルダー一覧のバイナリファイル。既定は出す。</summary>
     public bool ShowBinaryFiles { get; init; } = true;
+    /// <summary>本家 Settings/MovedBlocks。既定は検出しない。</summary>
+    public bool DetectMovedBlocks { get; init; }
+    /// <summary>本家 Settings/LocBarMoveCursorOnClick。既定はクリックで移動する。</summary>
+    public bool MoveCursorOnClick { get; init; } = true;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,

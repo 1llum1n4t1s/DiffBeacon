@@ -360,6 +360,13 @@ public sealed partial class ComparisonPane
     }
 
     /// <summary>テストと本番の共通入口。待機中の再比較をすぐ実行する。</summary>
+    /// <summary>移動ブロックの切替のあと、いまの本文を比較し直す。</summary>
+    internal Task RescanTextAsync()
+    {
+        if (CurrentDiff is null) return Task.CompletedTask;
+        return GuardAsync(RecompareAfterDiffEditAsync);
+    }
+
     internal Task FlushDiffEditRecompareAsync()
     {
         if (_diffEditTimer?.IsEnabled != true) return Task.CompletedTask;
@@ -546,8 +553,25 @@ public sealed partial class ComparisonPane
         var ghost = ghosts.Contains(number);
         if (!_diffDisplay.Difference[row] && !ghost) return null;
         var inSelected = selected is { } range && row >= range.Start && row <= range.End;
+        if (MovedBrush(side, row, ghost, inSelected) is { } moved) return moved;
         return !ghost ? inSelected ? WinMergeColors.SelectedDifference : WinMergeColors.Difference
             : inSelected ? WinMergeColors.SelectedDifferenceDeleted : WinMergeColors.DifferenceDeleted;
+    }
+
+    /// <summary>移動行は本家の移動色。相手が空の側は移動の削除色。検出していない行は null。</summary>
+    private IBrush? MovedBrush(DiffEditorSide side, int row, bool ghost, bool inSelected)
+    {
+        if (CurrentDiff is not { } diff) return null;
+        var source = _diffDisplay.TwoWayRowOf(row);
+        if (source < 0 || source >= diff.Rows.Count) return null;
+        var diffRow = diff.Rows[source];
+        var onLeft = side.SourceSide == _diffDisplay.PairLeft;
+        var realPeer = onLeft ? diffRow.MovedLeftPeer : diffRow.MovedRightPeer;
+        var otherPeer = onLeft ? diffRow.MovedRightPeer : diffRow.MovedLeftPeer;
+        if ((ghost ? otherPeer : realPeer) is null) return null;
+        return ghost
+            ? inSelected ? WinMergeColors.SelectedMovedBlockDeleted : WinMergeColors.MovedBlockDeleted
+            : inSelected ? WinMergeColors.SelectedMovedBlock : WinMergeColors.MovedBlock;
     }
 
     /// <summary>表示の行の行内差分（比較している二側だけ。比較結果の行の範囲をその行の文字へ当てる）。</summary>

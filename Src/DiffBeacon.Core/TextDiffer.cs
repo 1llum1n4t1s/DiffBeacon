@@ -361,12 +361,14 @@ public static class TextDiffer
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new(left, right, rows, blocks)
+        var result = new DiffResult(left, right, rows, blocks)
         {
             InlineWorkUsed = inlineInitialBudget - inlineBudget, InlineFallbackCount = inlineFallbackCount,
             LineWorkUsed = lineMatches.WorkUsed, LineFallback = lineMatches.Fallback,
             LineFallbackReason = lineMatches.FallbackReason
         };
+        // 移動ブロックは本家と同じく、差分が決まってから検出する。無効のときは行を変えない。
+        return options.DetectMovedBlocks ? MovedBlockAnalysis.Apply(result, cancellationToken) : result;
     }
 
     private static int LowerBound(int[] values, int minimum)

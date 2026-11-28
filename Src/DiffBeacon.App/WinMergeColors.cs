@@ -20,8 +20,11 @@ internal static class WinMergeColors
     // 行内差分（OPT_CLR_WORDDIFF / _DELETED）。
     internal static readonly IBrush WordDifference = Brush(241, 226, 173);
     internal static readonly IBrush WordDifferenceDeleted = Brush(255, 170, 130);
-    // 移動ブロック（OPT_CLR_MOVEDBLOCK）。
+    // 移動ブロック（OPT_CLR_MOVEDBLOCK / _DELETED / 選択中）。
     internal static readonly IBrush MovedBlock = Brush(228, 155, 82);
+    internal static readonly IBrush MovedBlockDeleted = Brush(192, 192, 192);
+    internal static readonly IBrush SelectedMovedBlock = Brush(248, 112, 78);
+    internal static readonly IBrush SelectedMovedBlockDeleted = Brush(252, 181, 163);
     // 本家の差分文字色（OPT_CLR_DIFF_TEXT）。テーマに関係なく黒で、黄色背景の上でも読める。
     internal static readonly IBrush DifferenceText = Brushes.Black;
     // フォルダー比較の行色（OPT_CLR_DIRCMP_DIFF / _MISSING / _FILTERED）。
