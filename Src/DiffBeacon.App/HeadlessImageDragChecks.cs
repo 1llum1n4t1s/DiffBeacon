@@ -52,7 +52,8 @@ internal static class HeadlessImageDragChecks
             recognizedPath = null;
             dirtyPanel.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ImageOcr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             for (var i = 0; i < 200 && recognizedPath is null; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(15); }
-            var dirtyStatus = dirtyPanel.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "").FirstOrDefault(text => text.Length > 0) ?? "";
+            var dirtyStatus = dirtyPanel.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "")
+                .FirstOrDefault(text => text.StartsWith("文字認識:", StringComparison.Ordinal) || text.StartsWith("画像の操作", StringComparison.Ordinal)) ?? "";
             check("image view ocr reads unsaved pixels from a private temporary png", dirtyPanel.HasUnsavedChanges && dirtyPanel.PaneModified(1) && recognizedPath is not null
                 && recognizedPath.Contains("DiffBeacon-ocr-", StringComparison.Ordinal) && !File.Exists(recognizedPath),
                 (recognizedPath ?? "null") + " modified=" + dirtyPanel.PaneModified(1) + " status=" + dirtyStatus);

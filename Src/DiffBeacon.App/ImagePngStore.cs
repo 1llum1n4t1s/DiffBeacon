@@ -118,6 +118,30 @@ internal static class ImagePngStore
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
+    /// <summary>一時 PNG を書く。保存先の親がリンクでも拒まない。本人だけが読めるモードにする。</summary>
+    internal static async Task SaveUnprotectedPngAsync(string output, ImageComparisonEngine.DecodedFrame frame, CancellationToken token)
+    {
+        ValidateFrame(frame);
+        token.ThrowIfCancellationRequested();
+        var bytes = await Task.Run(() => EncodePng(frame, token), token);
+        var directory = Path.GetDirectoryName(output) ?? throw new ArgumentException("一時 PNG のフォルダーがありません。");
+        Directory.CreateDirectory(directory);
+        var temporary = Path.Combine(directory, "." + Path.GetFileName(output) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65_536, FileOptions.Asynchronous))
+            {
+                await stream.WriteAsync(bytes, token);
+                await stream.FlushAsync(token);
+            }
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            token.ThrowIfCancellationRequested();
+            File.Move(temporary, output, true);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(output, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+    }
+
     /// <summary>複数ページを保存する。TIFF 以外は編集中のページだけをその形式で書く。</summary>
     internal static async Task<ImageComparisonEngine.Snapshot> SavePagesAsync(string output, IReadOnlyList<ImageComparisonEngine.DecodedFrame> frames,
         int editedIndex, IEnumerable<string> protectedPaths, CancellationToken token = default,

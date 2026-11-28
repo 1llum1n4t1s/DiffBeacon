@@ -279,8 +279,7 @@ public static partial class SpecializedViews
                 if (_editSession?.IsModified(pane) == true)
                 {
                     temporary = Path.Combine(Path.GetTempPath(), "DiffBeacon-ocr-" + Guid.NewGuid().ToString("N") + ".png");
-                    await ImagePngStore.SaveAsync(temporary, _editSession.CaptureFrame(pane), ProtectedImagePaths(), _lifetime.Token);
-                    if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    await ImagePngStore.SaveUnprotectedPngAsync(temporary, _editSession.CaptureFrame(pane), _lifetime.Token);
                     source = temporary;
                 }
                 var text = await PlatformOcr.RecognizeAsync(source, string.IsNullOrWhiteSpace(command) ? null : command, _lifetime.Token);
