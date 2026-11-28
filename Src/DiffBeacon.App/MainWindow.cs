@@ -965,8 +965,15 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         var left = LeftEditor.Text ?? ""; var right = RightEditor.Text ?? ""; var ancestor = IndependentText ? MiddleEditor.Text ?? "" : _baseText;
         var textSnapshots = IndependentText ? CaptureIndependentTextDocuments() : null;
         var textSourcePaths = CurrentTextSourcePaths();
+        (string[] Names, byte[][] Sides)? binaryInput = null;
+        if (_specialTab.Content is SpecializedViews.BinaryPanel binaryPanel)
+        {
+            var binarySides = binaryPanel.ProjectSides.ToArray();
+            binaryInput = (binarySides.Select(side => ProjectInputs.Caption(project, side)).ToArray(),
+                binarySides.Select(side => binaryPanel.Capture(side).CopyBytes()).ToArray());
+        }
         ImageComparisonEngine.ReportInput? imageInput = null;
-        if (ProjectReport.IsImage(project))
+        if (binaryInput is null && ProjectReport.IsImage(project))
         {
             imageInput = (_specialTab.Content as SpecializedViews.ImagePanel
                 ?? throw new InvalidOperationException("画像を比較してからレポートを生成してください。")).CaptureReport();
@@ -977,7 +984,9 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         try
         {
             var cancellation = operation.Token;
-            var html = await Task.Run(() => imageInput is { } image
+            var html = await Task.Run(() => binaryInput is { } binary
+                ? BinaryHtmlReport.Create(binary.Names, binary.Sides, cancellation)
+                : imageInput is { } image
                 ? ImageReport.Create(image, string.IsNullOrWhiteSpace(project.BasePath)
                     ? [project.LeftDescription ?? project.LeftPath, project.RightDescription ?? project.RightPath]
                     : [project.LeftDescription ?? project.LeftPath, project.BaseDescription ?? project.BasePath, project.RightDescription ?? project.RightPath], cancellation)

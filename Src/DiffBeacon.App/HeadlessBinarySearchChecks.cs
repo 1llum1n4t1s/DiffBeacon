@@ -26,6 +26,11 @@ internal static class HeadlessBinarySearchChecks
         "ABABABaA"u8.CopyTo(fixedBytes); fixedBytes[8] = 0; fixedBytes[9] = 0x12; fixedBytes[10] = 0x34;
         fixedBytes[11] = 0x34; fixedBytes[12] = 0x12; fixedBytes[13] = 0xff;
         new byte[] { 0xde, 0xad, 0xbe, 0xef }.CopyTo(fixedBytes, 4094); new byte[] { 0xde, 0xad, 0xbe, 0xef }.CopyTo(fixedBytes, 8190);
+        var marked = BinaryHtmlReport.Create(["left.bin", "right.bin"], [new byte[] { 0x00, 0x01, 0x02 }, new byte[] { 0x00, 0x09, 0x02 }], CancellationToken.None);
+        var same = BinaryHtmlReport.Create(["left.bin", "right.bin"], [new byte[] { 0x00, 0x01 }, new byte[] { 0x00, 0x01 }], CancellationToken.None);
+        check("binary html marks differing bytes and skips identical files", marked.Contains("<mark>01</mark>") && marked.Contains("<mark>09</mark>")
+            && marked.Contains("00000000") && marked.Contains("差異 1 バイト") && same.Contains("差異 0 バイト") && same.Contains("差異はありません。") && !same.Contains("<mark>"),
+            marked);
         window.Width = 1280; window.Height = 850;
         var source = Blob(fixedBytes); var empty = Blob([]);
         foreach (var initial in window.SessionPanes) { panes.Add(initial); initial.IndependentTextInputParentDisposed += () => disposed++; }
@@ -35,6 +40,13 @@ internal static class HeadlessBinarySearchChecks
             foreach (var three in new[] { false, true })
             {
                 var pane = Add(source, three); var panel = Binary(pane);
+                if (!three)
+                {
+                    var report = Path.Combine(root, "binary.html");
+                    Wait(pane.SaveReportAsync(report));
+                    var text = File.ReadAllText(report);
+                    check("binary compare saves an HTML report of the open bytes", text.Contains("バイナリ比較") && text.Contains("差異 0 バイト"), text.Length.ToString());
+                }
                 foreach (var side in panel.ProjectSides)
                 {
                     var prefix = (three ? "three" : "two") + "/" + side; window.SelectSession(Array.IndexOf(window.SessionPanes.ToArray(), pane)); Jobs();
