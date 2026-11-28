@@ -1318,8 +1318,9 @@ internal static class HeadlessSelfTest
             window.ActivePane.DiscardChanges();
             var reportPane = window.ActivePane; var reportPath = Path.Combine(output, "pane-report.html");
             File.WriteAllText(reportPath, "old report");
-            rejected = false; try { Pump(reportPane.SaveReportAsync(reportPath)); } catch (InvalidOperationException) { rejected = true; }
-            Check("binary pane rejects empty text report and preserves output", rejected && File.ReadAllText(reportPath) == "old report");
+            Pump(reportPane.SaveReportAsync(reportPath));
+            var binaryHtml = File.ReadAllText(reportPath);
+            Check("binary pane writes a byte comparison report", binaryHtml.Contains("バイナリ比較") && binaryHtml.Contains("差異 0 バイト") && !binaryHtml.Contains("old report"), binaryHtml.Length.ToString());
             var reportBase = Path.Combine(output, "report-base.txt"); File.WriteAllText(reportBase, "title\nancestor only\ntail\n");
             reportPane.ApplyProject(new() { LeftPath = left, BasePath = reportBase, RightPath = right, Mode = "Text",
                 LeftDescription = "左<script>", BaseDescription = "共通祖先", RightDescription = "右" });
