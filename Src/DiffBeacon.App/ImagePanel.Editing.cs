@@ -181,6 +181,15 @@ public static partial class SpecializedViews
             var target = ImagePngStore.ValidateTarget(output, ProtectedImagePaths());
             _outputGuard?.Invoke(target);
             var session = _editSession!; var frame = session.CaptureFrame(pane);
+            var pages = new List<ImageComparisonEngine.DecodedFrame>();
+            var snapshot = _snapshots![pane];
+            var currentPage = _numbers[pane];
+            if (ImagePngStore.IsTiffTarget(target) && snapshot.FrameCount > 1)
+            {
+                for (var page = 1; page <= snapshot.FrameCount; page++)
+                    pages.Add(page == currentPage ? frame : snapshot.Decode(page, token));
+            }
+            else pages.Add(frame);
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
             CancelDisplayDrag(); _saveCancellation = cancel; _saving = true; UpdateNavigation();
             void Guard(string path)
@@ -191,13 +200,15 @@ public static partial class SpecializedViews
             }
             try
             {
-                var saved = await ImagePngStore.SaveAsync(target, frame, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard);
+                var saved = pages.Count > 1
+                    ? await ImagePngStore.SavePagesAsync(target, pages, currentPage - 1, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard)
+                    : await ImagePngStore.SaveAsync(target, frame, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard);
                 if (_disposed) return;
                 // 保存中は編集・ページ変更を禁止し、成功したrevisionだけをcleanにする。
                 _snapshots![pane] = saved; _paths[pane] = target;
                 _savedPath?.Invoke(pane, target);
                 session.MarkSaved(pane);
-                _status.Text = UiText.Say(IsTiffOutput(target) ? "原画を単ページTIFFで保存しました。" : "原画をPNGで保存しました。");
+                _status.Text = UiText.Say(pages.Count > 1 ? "原画を多ページTIFFで保存しました。" : "原画を" + ImagePngStore.FormatName(target) + "で保存しました。");
             }
             finally { _saving = false; _saveCancellation = null; if (!_disposed) UpdateNavigation(); }
         }
@@ -207,12 +218,23 @@ public static partial class SpecializedViews
             RequireEditing(); var top = TopLevel.GetTopLevel(this); if (top is null) return;
             var pane = _editPane.SelectedIndex;
             if (pane < 0 || pane >= _paths.Length) return;
-            var pngType = new FilePickerFileType("PNG") { Patterns = ["*.png"] };
-            var tiffType = new FilePickerFileType("TIFF") { Patterns = ["*.tif", "*.tiff"] };
+            var choices = new[]
+            {
+                new FilePickerFileType("PNG") { Patterns = ["*.png"] },
+                new FilePickerFileType("JPEG") { Patterns = ["*.jpg", "*.jpeg"] },
+                new FilePickerFileType("WebP") { Patterns = ["*.webp"] },
+                new FilePickerFileType("GIF") { Patterns = ["*.gif"] },
+                new FilePickerFileType("BMP") { Patterns = ["*.bmp"] },
+                new FilePickerFileType("TIFF") { Patterns = ["*.tif", "*.tiff"] },
+            };
+            var sourceExtension = Path.GetExtension(_paths[pane]);
+            var suggestedType = choices.FirstOrDefault(choice => choice.Patterns?.Any(pattern => pattern.EndsWith(sourceExtension, StringComparison.OrdinalIgnoreCase)) == true) ?? choices[0];
+            var extension = suggestedType == choices[0] && !sourceExtension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : sourceExtension;
+            if (string.IsNullOrEmpty(extension)) extension = ".png";
             var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "原画を別名保存", SuggestedFileName = Path.GetFileNameWithoutExtension(_paths[pane]) + "-edited.png",
-                DefaultExtension = "png", SuggestedFileType = pngType, FileTypeChoices = [pngType, tiffType],
+                Title = "原画を別名保存", SuggestedFileName = Path.GetFileNameWithoutExtension(_paths[pane]) + "-edited" + extension,
+                DefaultExtension = extension.TrimStart('.'), SuggestedFileType = suggestedType, FileTypeChoices = choices,
                 ShowOverwritePrompt = true
             });
             if (file is null) return;

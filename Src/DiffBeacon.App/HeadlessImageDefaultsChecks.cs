@@ -34,6 +34,23 @@ internal static class HeadlessImageDefaultsChecks
         var clock = Stopwatch.StartNew(); var sequence = 0; string? lastCompareError = null;
         using var stream = File.Create(Path.Combine(folder, "observations.ndjson"));
         using var log = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
+        var pixels = new byte[] { 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255 };
+        var frame = new ImageComparisonEngine.DecodedFrame(1, 2, 2, pixels);
+        var other = new ImageComparisonEngine.DecodedFrame(2, 2, 2, [0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255]);
+        foreach (var (name, label) in new[] { ("round.jpg", "JPEG"), ("round.gif", "GIF"), ("round.bmp", "BMP"), ("round.webp", "WebP") })
+        {
+            var path = Path.Combine(folder, name);
+            pump(ImagePngStore.SaveAsync(path, frame, []));
+            var opened = ImageComparisonEngine.OpenBytesAsync(File.ReadAllBytes(path), CancellationToken.None);
+            pump(opened);
+            check("image save keeps " + label + " dimensions", opened.Result.Width == 2 && opened.Result.Height == 2 && opened.Result.FrameCount == 1, opened.Result.Width + "x" + opened.Result.Height);
+        }
+        var pagesPath = Path.Combine(folder, "pages.tif");
+        var pages = ImagePngStore.SavePagesAsync(pagesPath, [frame, other], 0, []);
+        pump(pages);
+        var reopened = ImageComparisonEngine.OpenBytesAsync(File.ReadAllBytes(pagesPath), CancellationToken.None);
+        pump(reopened);
+        check("image save writes every TIFF page", pages.Result.FrameCount == 2 && reopened.Result.FrameCount == 2, reopened.Result.FrameCount.ToString());
         var left = Path.Combine(folder, "left.png"); var right = Path.Combine(folder, "right.png");
         byte[] Pixels(byte shade) => Enumerable.Range(0, 32 * 24).SelectMany(_ => new byte[] { shade, shade, shade, 255 }).ToArray();
         pump(ImagePngStore.SaveAsync(left, new(1, 32, 24, Pixels(0)), []));
