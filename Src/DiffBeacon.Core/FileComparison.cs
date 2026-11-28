@@ -408,8 +408,8 @@ public static partial class DirectoryComparer
                         try { if (!link) options.EntryTypeValidator?.Invoke(item.FullName, kind); }
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                         {
-                            entries[relative] = ReadFileFacts(new(item.FullName, kind, 0, item.LastWriteTimeUtc, attributes,
-                                false, DirectoryScanState.Error, Error: error.Message) { CreationTimeUtc = item.CreationTimeUtc });
+                            entries[relative] = new(item.FullName, kind, 0, item.LastWriteTimeUtc, attributes,
+                                false, DirectoryScanState.Error, Error: error.Message) { CreationTimeUtc = item.CreationTimeUtc };
                             continue;
                         }
                         var size = item is FileInfo file && !link ? file.Length : 0;
