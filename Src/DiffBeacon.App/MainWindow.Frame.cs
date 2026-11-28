@@ -598,6 +598,7 @@ public sealed partial class MainWindow
     private bool _showSkippedItems = true;
     private bool _tabBarOnTitleBar;
     private string _externalEditorCommand = "";
+    private string _ocrCommand = "";
     private readonly Border? _outputHost;
     private readonly TextBox? _outputText;
     private int _toolbarIconSize = 16;
@@ -733,6 +734,13 @@ public sealed partial class MainWindow
         set { _externalEditorCommand = value ?? ""; SaveViewMenuOptions(); }
     }
 
+    /// <summary>画像の文字認識へ渡す外部コマンド。空ならプロセス内の実装だけを使う。</summary>
+    internal string OcrCommand
+    {
+        get => _ocrCommand;
+        set { _ocrCommand = value ?? ""; SaveViewMenuOptions(); }
+    }
+
     /// <summary>出力ペインへ1行足す。本家の出力ウィンドウと同じく、操作の記録用。</summary>
     internal void AppendOutput(string line)
     {
@@ -857,7 +865,7 @@ public sealed partial class MainWindow
     // 本家と同じく、表示メニューの設定は変えるたびに保存する。失敗しても表示はそのまま使い、理由を状態欄へ出す。
     private void SaveViewMenuOptions()
     {
-        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems))) return;
+        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _ocrCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems))) return;
         if (_sessions.Count > 0) ActivePane.ShowViewOptionsStatus(TextViewOptionsStorage.Diagnostic + " 表示はこの起動の間だけ変えています。");
     }
 

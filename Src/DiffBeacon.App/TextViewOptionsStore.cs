@@ -58,6 +58,8 @@ internal sealed record TextViewSettings
     public bool TabBarOnTitleBar { get; init; }
     /// <summary>外部エディターのコマンド。空のときは Windows だけメモ帳。</summary>
     public string ExternalEditorCommand { get; init; } = "";
+    /// <summary>画像の文字認識に渡す外部コマンド。空のときはプロセス内の実装だけを使う。</summary>
+    public string OcrCommand { get; init; } = "";
     /// <summary>フォルダー一覧の同一項目。既定は出す。</summary>
     public bool ShowIdenticalItems { get; init; } = true;
     /// <summary>フォルダー一覧の差異項目。既定は出す。</summary>
@@ -141,6 +143,8 @@ internal sealed class TextViewOptionsStore
             throw new InvalidDataException($"表示メニューの設定のツールバーの大きさは 16、24、32、48 です: {settings.ToolbarIconSize}");
         if (settings.ExternalEditorCommand.Length > 1024 || settings.ExternalEditorCommand.IndexOfAny(['\r', '\n', '\0']) >= 0)
             throw new InvalidDataException("表示メニューの設定の外部エディターは1024文字以下の1行にしてください。");
+        if (settings.OcrCommand.Length > 1024 || settings.OcrCommand.IndexOfAny(['\r', '\n', '\0']) >= 0)
+            throw new InvalidDataException("表示メニューの設定の文字認識コマンドは1024文字以下の1行にしてください。");
     }
 
     internal bool Reload()

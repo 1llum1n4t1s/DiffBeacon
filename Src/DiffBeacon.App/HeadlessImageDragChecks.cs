@@ -25,7 +25,7 @@ internal static class HeadlessImageDragChecks
         var sharedMenuResults = new List<(string Name, bool Passed, string Detail)>();
         SharedMenuBoundaryChecks();
         string? recognizedPath = null;
-        PlatformOcr.TestRecognize = (path, _) => { recognizedPath = path; return Task.FromResult("recognized-text"); };
+        PlatformOcr.TestRecognize = (path, _, _) => { recognizedPath = path; return Task.FromResult("recognized-text"); };
         try
         {
             var ocr = Open("ocr", [raw, raw]);
@@ -37,15 +37,35 @@ internal static class HeadlessImageDragChecks
             check("image view ocr reads the selected file", recognizedPath is not null && recognizedPath.Contains("ocr-input-", StringComparison.Ordinal)
                 && ocrOutput.Contains("recognized-text", StringComparison.Ordinal) && status.Contains("recognized-text", StringComparison.Ordinal),
                 (recognizedPath ?? "null") + " / " + status + " / " + ocrOutput);
+            string? seenCommand = null;
+            PlatformOcr.TestRecognize = (path, command, _) => { recognizedPath = path; seenCommand = command; return Task.FromResult("command-text"); };
+            window.OcrCommand = "ocr-tool";
+            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (var i = 0; i < 30 && seenCommand is null; i++) Dispatcher.UIThread.RunJobs();
+            check("image view ocr passes the external command and the saved file", seenCommand == "ocr-tool" && recognizedPath is not null && recognizedPath.Contains("ocr-input-", StringComparison.Ordinal),
+                (seenCommand ?? "null") + " / " + (recognizedPath ?? "null"));
+            var altered = Frame(32, 24).Pixels.ToArray();
+            altered[0] = (byte)(altered[0] ^ 255);
+            var dirtyPanel = Open("ocr-dirty", [raw, new ImageComparisonEngine.DecodedFrame(1, 32, 24, altered)]);
+            dirtyPanel.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == "ImageEditPane").SelectedIndex = 1;
+            pump(dirtyPanel.CopyRegionAsync(0, 1, true));
+            recognizedPath = null;
+            dirtyPanel.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ImageOcr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            for (var i = 0; i < 200 && recognizedPath is null; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(15); }
+            var dirtyStatus = dirtyPanel.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text ?? "").FirstOrDefault(text => text.Length > 0) ?? "";
+            check("image view ocr reads unsaved pixels from a private temporary png", dirtyPanel.HasUnsavedChanges && dirtyPanel.PaneModified(1) && recognizedPath is not null
+                && recognizedPath.Contains("DiffBeacon-ocr-", StringComparison.Ordinal) && !File.Exists(recognizedPath),
+                (recognizedPath ?? "null") + " modified=" + dirtyPanel.PaneModified(1) + " status=" + dirtyStatus);
+            window.OcrCommand = "";
             var started = new TaskCompletionSource();
             var release = new TaskCompletionSource();
-            PlatformOcr.TestRecognize = async (_, token) =>
+            PlatformOcr.TestRecognize = async (_, _, token) =>
             {
                 started.TrySetResult();
                 await release.Task.WaitAsync(token);
                 return "stale-ocr";
             };
-            ocrButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            dirtyPanel.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ImageOcr").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             for (var i = 0; i < 30 && !started.Task.IsCompleted; i++) Dispatcher.UIThread.RunJobs();
             Open("ocr-next", [raw, raw]);
             release.TrySetResult();

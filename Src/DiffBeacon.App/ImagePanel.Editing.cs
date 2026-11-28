@@ -99,6 +99,7 @@ public static partial class SpecializedViews
             AddRectangleControls(panel);
             AddEditButton(panel, "ImageSavePng", "PNG/TIFFで別名保存…", "save", PickImageAsync);
             AddEditButton(panel, "ImageOcr", "文字認識", "ocr", RecognizeChosenAsync);
+            panel.Children.Add(CreateOcrCommandBox());
             return panel;
         }
 
@@ -218,7 +219,28 @@ public static partial class SpecializedViews
             await SaveToAsync(pane, file.TryGetLocalPath() ?? throw new IOException("ローカルの保存先を選択してください。"));
         }
 
-        /// <summary>今選んでいる側の画像ファイルを文字認識し、結果を状態欄と出力ペインへ出す。</summary>
+        /// <summary>文字認識へ渡す外部コマンドの欄。空ならプロセス内の実装だけを使う。</summary>
+        private TextBox CreateOcrCommandBox()
+        {
+            var box = new TextBox { Name = "image-ocr-command", PlaceholderText = "外部 OCR コマンド", MinWidth = 180 };
+            var syncing = false;
+            void Load()
+            {
+                if (TopLevel.GetTopLevel(this) is not MainWindow window) return;
+                syncing = true;
+                box.Text = window.OcrCommand;
+                syncing = false;
+            }
+            box.AttachedToVisualTree += (_, _) => Load();
+            box.TextChanged += (_, _) =>
+            {
+                if (syncing || TopLevel.GetTopLevel(this) is not MainWindow window) return;
+                window.OcrCommand = box.Text ?? "";
+            };
+            return box;
+        }
+
+        /// <summary>今選んでいる側を文字認識し、結果を状態欄と出力ペインへ出す。未保存の画素は一時 PNG から読む。</summary>
         private async Task RecognizeChosenAsync()
         {
             RequireEditing();
@@ -227,11 +249,36 @@ public static partial class SpecializedViews
                 throw new InvalidOperationException("文字認識する画像ファイルがありません。");
             var path = _paths[pane];
             var generation = _generation;
-            var text = await PlatformOcr.RecognizeAsync(path, null, _lifetime.Token);
-            if (_disposed || generation != _generation || pane >= _paths.Length || !string.Equals(_paths[pane], path, StringComparison.Ordinal)) return;
-            var flat = text.Replace("\r", " ").Replace("\n", " ");
-            _status.Text = "文字認識: " + flat;
-            if (TopLevel.GetTopLevel(this) is MainWindow window) window.AppendOutput(flat);
+            var command = (TopLevel.GetTopLevel(this) as MainWindow)?.OcrCommand;
+            string? temporary = null;
+            try
+            {
+                var source = path;
+                if (_editSession?.IsModified(pane) == true)
+                {
+                    temporary = Path.Combine(Path.GetTempPath(), "DiffBeacon-ocr-" + Guid.NewGuid().ToString("N") + ".png");
+                    await ImagePngStore.SaveAsync(temporary, _editSession.CaptureFrame(pane), ProtectedImagePaths(), _lifetime.Token);
+                    if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                    source = temporary;
+                }
+                var text = await PlatformOcr.RecognizeAsync(source, string.IsNullOrWhiteSpace(command) ? null : command, _lifetime.Token);
+                if (_disposed || generation != _generation || pane >= _paths.Length || !string.Equals(_paths[pane], path, StringComparison.Ordinal)) return;
+                var flat = text.Replace("\r", " ").Replace("\n", " ");
+                _status.Text = "文字認識: " + flat;
+                if (TopLevel.GetTopLevel(this) is MainWindow window) window.AppendOutput(flat);
+            }
+            finally
+            {
+                if (temporary is not null)
+                {
+                    try { if (File.Exists(temporary)) File.Delete(temporary); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        if (!_disposed && TopLevel.GetTopLevel(this) is MainWindow window)
+                            window.AppendOutput("文字認識の一時画像を消せませんでした: " + temporary + " (" + error.Message + ")");
+                    }
+                }
+            }
         }
 
         private static bool IsTiffOutput(string path) => ImagePngStore.IsTiffTarget(path);

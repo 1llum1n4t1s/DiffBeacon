@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window
         _showSkippedItems = textViewOptionsStore.Current.ShowSkippedItems;
         _tabBarOnTitleBar = textViewOptionsStore.Current.TabBarOnTitleBar;
         _externalEditorCommand = textViewOptionsStore.Current.ExternalEditorCommand;
+        _ocrCommand = textViewOptionsStore.Current.OcrCommand;
         if (Application.Current is { } application)
             application.RequestedThemeVariant = _darkTheme ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         TextViewOptions.Changed += SaveViewMenuOptions;
