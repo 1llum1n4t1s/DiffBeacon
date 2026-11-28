@@ -104,6 +104,12 @@ internal static class HeadlessFolderViewChecks
             && pane.FolderColumnTitles[0] == "フォルダー" && pane.FolderColumnTitles[1] == "名前", string.Join("|", pane.FolderColumnTitles));
         pane.ResetFolderColumnsForTest();
         Dispatcher.UIThread.RunJobs();
+        var created = File.GetCreationTimeUtc(Path.Combine(left, "same.txt")).ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var same = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
+        check("folder created-time column shows the file creation time", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false)
+            && pane.FolderCellValue(same, "LeftCreated") == created, pane.FolderCellValue(same, "LeftCreated") + " / " + created);
+        pane.ResetFolderColumnsForTest();
+        Dispatcher.UIThread.RunJobs();
         var roots = pane.FolderRootPathTexts;
         check("folder view root bars show compared folders", roots.Count == 2 && SamePath(roots[0], left) && SamePath(roots[1], right), string.Join("|", roots));
 

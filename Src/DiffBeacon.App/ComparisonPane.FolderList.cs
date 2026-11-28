@@ -212,6 +212,9 @@ public sealed partial class ComparisonPane
             FolderColumn.LeftDate => FolderDateText(entry, entry.LeftState),
             FolderColumn.MiddleDate => FolderDateText(entry, entry.MiddleState),
             FolderColumn.RightDate => FolderDateText(entry, entry.RightState),
+            FolderColumn.LeftCreated => FolderCreatedText(entry.LeftState),
+            FolderColumn.MiddleCreated => FolderCreatedText(entry.MiddleState),
+            FolderColumn.RightCreated => FolderCreatedText(entry.RightState),
             FolderColumn.Extension => FolderExtensionText(entry),
             // 本家 ColSizeGet（地域の桁区切り）／ColSizeShortGet。フォルダーと無い側は空（本家はサイズ -1）。
             FolderColumn.LeftSize => FolderSizeText(entry.LeftState, false),
@@ -303,6 +306,11 @@ public sealed partial class ComparisonPane
         var newest = others.Length == 0 || others.All(time => side.LastWriteTimeUtc > time);
         return (newest ? "* " : "  ") + text;
     }
+
+    /// <summary>作成日時。無い側は空。</summary>
+    private static string FolderCreatedText(DirectorySideSnapshot? side)
+        => side?.CreationTimeUtc is not { } time ? ""
+            : time.ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string FolderExtensionText(DirectoryEntry entry)
     {

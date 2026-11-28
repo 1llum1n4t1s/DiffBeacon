@@ -88,7 +88,11 @@ public enum DirectoryDifferenceKind { Equal, Modified, LeftOnly, RightOnly, Type
 public enum DirectoryScanState { NotApplicable, Unscanned, Scanned, Error }
 public sealed record DirectorySideSnapshot(string Path, DirectoryEntryKind Kind, long Size,
     DateTime LastWriteTimeUtc, FileAttributes Attributes, bool IsFiltered, DirectoryScanState ScanState,
-    string? LinkTarget = null, string? Error = null);
+    string? LinkTarget = null, string? Error = null)
+{
+    /// <summary>作成日時。取得できないときは null。</summary>
+    public DateTime? CreationTimeUtc { get; init; }
+}
 public sealed record DirectoryComparisonOptions
 {
     public bool Recursive { get; init; } = true;
@@ -318,14 +322,14 @@ public static partial class DirectoryComparer
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                         {
                             entries[relative] = new(item.FullName, kind, 0, item.LastWriteTimeUtc, attributes,
-                                false, DirectoryScanState.Error, Error: error.Message);
+                                false, DirectoryScanState.Error, Error: error.Message) { CreationTimeUtc = item.CreationTimeUtc };
                             continue;
                         }
                         var size = item is FileInfo file && !link ? file.Length : 0;
                         var writeTime = item.LastWriteTimeUtc;
                         entries[relative] = new(item.FullName, kind, size, writeTime, attributes, false,
                             kind == DirectoryEntryKind.Directory ? DirectoryScanState.Unscanned : DirectoryScanState.NotApplicable,
-                            link ? item.LinkTarget : null);
+                            link ? item.LinkTarget : null) { CreationTimeUtc = item.CreationTimeUtc };
                     }
                     if (entries.TryGetValue(parent, out var scanned))
                         entries[parent] = scanned with { ScanState = DirectoryScanState.Scanned };
