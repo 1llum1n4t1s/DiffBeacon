@@ -1867,8 +1867,6 @@ internal static class HeadlessSelfTest
             if (timeout.Elapsed > TimeSpan.FromSeconds(30)) throw new TimeoutException("UI操作が完了しませんでした。");
             Thread.Sleep(5);
         }
-        // ファイル読込みが同期で終わると、タブの配置が待ちの間に走らない。見に行く前に一度だけ流す。
-        Dispatcher.UIThread.RunJobs();
         task.GetAwaiter().GetResult();
     }
 }
