@@ -35,8 +35,8 @@ internal sealed class LineTransformDialog : Window
     internal ComboBox Target { get; } = new() { Name = "LineTransformTarget", ItemsSource = Scopes, SelectedIndex = 0 };
     internal ListBox RuleList { get; } = new() { Name = "LineTransformRules", Height = 180 };
     internal TextBlock Error { get; } = new() { Name = "LineTransformError", TextWrapping = TextWrapping.Wrap };
-    internal Button Accept { get; } = new() { Name = "LineTransformApply", Content = "適用" };
-    internal Button Cancel { get; } = new() { Name = "LineTransformCancel", Content = "取消" };
+    internal Button Accept { get; } = new() { Name = "LineTransformApply", Content = UiText.Phrase("&Apply") };
+    internal Button Cancel { get; } = new() { Name = "LineTransformCancel", Content = UiText.Phrase("Cancel") };
     internal IReadOnlyList<LineTransformRule> Rules => Array.AsReadOnly(_rules.ToArray());
     private readonly Button _change, _delete, _clear, _up, _down;
 
@@ -75,9 +75,9 @@ internal sealed class LineTransformDialog : Window
             RefreshActions();
         };
         var actions = new WrapPanel();
-        AddButton(actions, "LineTransformAdd", "追加", () => Upsert(false));
+        AddButton(actions, "LineTransformAdd", UiText.Phrase("Add"), () => Upsert(false));
         _change = AddButton(actions, "LineTransformChange", "変更", () => Upsert(true));
-        _delete = AddButton(actions, "LineTransformDelete", "削除", DeleteSelected);
+        _delete = AddButton(actions, "LineTransformDelete", UiText.Phrase("Remove"), DeleteSelected);
         _clear = AddButton(actions, "LineTransformClear", "全解除", () => { _rules.Clear(); Refresh(); });
         _up = AddButton(actions, "LineTransformUp", "↑", () => Move(-1));
         _down = AddButton(actions, "LineTransformDown", "↓", () => Move(1));

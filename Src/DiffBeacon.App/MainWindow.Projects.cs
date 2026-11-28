@@ -451,8 +451,8 @@ public sealed partial class ComparisonPane
         if (project.LegacySettings.Count > 0) panel.Children.Add(new TextBlock { Text = "未適用の旧設定: " + string.Join(", ", project.LegacySettings.Keys), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap }; panel.Children.Add(error);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var cancel = new Button { Content = "キャンセル" }; cancel.Click += (_, _) => dialog.Close(); buttons.Children.Add(cancel);
-        var save = new Button { Content = "適用" }; buttons.Children.Add(save); panel.Children.Add(buttons);
+        var cancel = new Button { Content = UiText.Phrase("Cancel") }; cancel.Click += (_, _) => dialog.Close(); buttons.Children.Add(cancel);
+        var save = new Button { Content = UiText.Phrase("&Apply") }; buttons.Children.Add(save); panel.Children.Add(buttons);
         save.Click += (_, _) =>
         {
             try

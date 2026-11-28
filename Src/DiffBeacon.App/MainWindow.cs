@@ -276,9 +276,9 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
     }
     private DiffResult? _currentDiff;
     public bool HasUnsavedChanges => LeftEditor.Text != _savedLeft || RightEditor.Text != _savedRight || IndependentText && MiddleEditor.Text != _savedMiddle || EncodingUnsaved || MergeResultDirty || SpecializedViews.HasUnsavedChanges(_specialTab.Content as Control);
-    private readonly CheckBox _ignoreCase = new() { Content = "大文字小文字を無視" };
+    private readonly CheckBox _ignoreCase = new() { Content = UiText.Phrase("Ignore &case") };
     private readonly CheckBox _ignoreSpace = new() { Content = "空白を無視" };
-    private readonly CheckBox _ignoreBlank = new() { Content = "空行を無視" };
+    private readonly CheckBox _ignoreBlank = new() { Content = UiText.Phrase("Ignore blan&k lines") };
     private readonly TextBox _ignoreRegex = new() { PlaceholderText = "除外行の正規表現", Width = 210 };
     private readonly ComboBox _mode = new() { ItemsSource = new[] { "自動", "テキスト", "フォルダー", "バイナリ", "画像", "JSON", "CSV / TSV", "アーカイブ", "拡張形式" }, SelectedIndex = 0, Width = 130 };
     private readonly ComparisonProviderRegistry _providers = BuiltinComparisonProviders.CreateDefault();
@@ -1175,8 +1175,8 @@ internal sealed class ArchiveRetryDialog : Window
 {
     internal TextBox LeftPassword { get; } = new() { PasswordChar = '●', MaxLength = 4096, PlaceholderText = "左のパスワード（任意）", Margin = new Thickness(0, 4) };
     internal TextBox RightPassword { get; } = new() { PasswordChar = '●', MaxLength = 4096, PlaceholderText = "右のパスワード（任意）", Margin = new Thickness(0, 4) };
-    internal Button Retry { get; } = new() { Content = "再試行", Margin = new Thickness(4) };
-    internal Button Cancel { get; } = new() { Content = "キャンセル", Margin = new Thickness(4) };
+    internal Button Retry { get; } = new() { Content = UiText.Phrase("&Retry"), Margin = new Thickness(4) };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel"), Margin = new Thickness(4) };
     internal ComboBox LeftNameCodePage { get; } = ArchiveNameSettings.Picker();
     internal ComboBox RightNameCodePage { get; } = ArchiveNameSettings.Picker();
     internal ComboBox LeftGZipPayloadKind { get; } = ArchivePayloadSettings.Picker();

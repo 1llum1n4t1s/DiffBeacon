@@ -71,7 +71,7 @@ internal sealed class GZipWriteOptionsDialog : Window
     internal static Action<GZipWriteOptionsDialog>? Shown { get; set; }
     internal ComboBox NameCodePage { get; } = ArchiveNameSettings.Picker();
     internal Button Accept { get; } = new() { Content = "作成" };
-    internal Button Cancel { get; } = new() { Content = "キャンセル" };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel") };
     private GZipWriteOptionsDialog()
     {
         Title = "gzipの格納名"; Width = 420; SizeToContent = SizeToContent.Height;

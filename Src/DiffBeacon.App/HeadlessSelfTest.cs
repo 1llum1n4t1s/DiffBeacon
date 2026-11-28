@@ -492,7 +492,7 @@ internal static class HeadlessSelfTest
             TwoWay("a b\n", "ab\n");
             Check("GUI trim option preserves internal whitespace differences", pane.CurrentMergeSession is { ConflictCount: 1 });
             pane.SetAdvancedFilters(false, DiffBeacon.Core.CommentSyntax.None, DiffBeacon.Core.WhitespaceMode.None);
-            var mergeIgnoreCase = pane.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "大文字小文字を無視"));
+            var mergeIgnoreCase = pane.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "大文字と小文字を区別しない"));
             mergeIgnoreCase.IsChecked = true; TwoWay("é\n", "É\n");
             Check("GUI merge shares Unicode ignore-case semantics with text comparison", pane.CurrentMergeSession is { ConflictCount: 0 });
             mergeIgnoreCase.IsChecked = false;
@@ -1102,7 +1102,7 @@ internal static class HeadlessSelfTest
             Directory.CreateDirectory(directoryLeft); Directory.CreateDirectory(directoryRight);
             File.WriteAllText(Path.Combine(directoryLeft, "normal.txt"), "same"); File.WriteAllText(Path.Combine(directoryRight, "normal.txt"), "same");
             File.WriteAllText(Path.Combine(directoryLeft, "number.txt"), "build=123\n"); File.WriteAllText(Path.Combine(directoryRight, "number.txt"), "build=456\n");
-            foreach (var checkbox in pane.GetVisualDescendants().OfType<CheckBox>().Where(box => Equals(box.Content, "大文字小文字を無視") || Equals(box.Content, "空白を無視") || Equals(box.Content, "空行を無視"))) checkbox.IsChecked = false;
+            foreach (var checkbox in pane.GetVisualDescendants().OfType<CheckBox>().Where(box => Equals(box.Content, "大文字と小文字を区別しない") || Equals(box.Content, "空白を無視") || Equals(box.Content, "空行を無視する"))) checkbox.IsChecked = false;
             pane.SetAdvancedFilters(true, DiffBeacon.Core.CommentSyntax.None, DiffBeacon.Core.WhitespaceMode.None);
             pane.LeftPath.Text = directoryLeft; pane.RightPath.Text = directoryRight; pane.SelectMode(2);
             Pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
@@ -1113,7 +1113,7 @@ internal static class HeadlessSelfTest
             {
                 using (var file = File.Create(largeLeft)) file.SetLength(257L * 1024 * 1024);
                 using (var file = File.Create(largeRight)) file.SetLength(257L * 1024 * 1024);
-                pane.GetVisualDescendants().OfType<CheckBox>().Single(x => Equals(x.Content, "大文字小文字を無視")).IsChecked = true;
+                pane.GetVisualDescendants().OfType<CheckBox>().Single(x => Equals(x.Content, "大文字と小文字を区別しない")).IsChecked = true;
                 pane.LeftPath.Text = directoryLeft; pane.RightPath.Text = directoryRight; pane.SelectMode(2);
                 Pump(pane.ComparePathsAsync());
                 Dispatcher.UIThread.RunJobs();

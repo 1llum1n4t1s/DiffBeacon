@@ -97,6 +97,10 @@ internal static class HeadlessFolderViewChecks
             Dispatcher.UIThread.RunJobs();
         }
 
+        var optionTexts = window.GetVisualDescendants().OfType<CheckBox>().Select(box => box.Content?.ToString()).ToArray();
+        check("compare options use the catalog wording for case and blank lines",
+            optionTexts.Contains("大文字と小文字を区別しない") && optionTexts.Contains("空行を無視する"),
+            string.Join("|", optionTexts.Where(text => text is not null && (text.Contains("文字", StringComparison.Ordinal) || text.Contains("空行", StringComparison.Ordinal)))));
         var titles = pane.FolderColumnTitles;
         check("folder view two-way columns follow WinMerge default order",
             titles.SequenceEqual(["名前", "フォルダー", "比較結果", "左更新日時", "右更新日時", "拡張子"]), string.Join("|", titles));

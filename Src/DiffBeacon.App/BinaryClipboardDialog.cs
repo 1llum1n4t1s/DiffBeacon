@@ -25,8 +25,8 @@ internal sealed class BinaryClipboardDialog : Window
     internal ComboBox CharacterSet { get; } = new() { ItemsSource = new[] { "ANSI（Windowsの既定 / macOSは1252）", "OEM（Windowsの既定 / macOSは437）" }, SelectedIndex = 0 };
     internal ComboBox Formats { get; } = new();
     internal TextBlock Status { get; } = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    internal Button Accept { get; } = new() { Content = "適用" };
-    internal Button Cancel { get; } = new() { Content = "キャンセル" };
+    internal Button Accept { get; } = new() { Content = UiText.Phrase("&Apply") };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel") };
     internal static string Label(BinaryClipboardCommand command) => command switch { BinaryClipboardCommand.Select => "バイト選択", BinaryClipboardCommand.Copy => "コピー", BinaryClipboardCommand.Cut => "切り取り", BinaryClipboardCommand.Paste => "貼り付け", _ => "形式を選んで貼り付け" };
     private BinaryClipboardDialog(BinaryClipboardCommand command, int length, int start, int count, bool insert, IReadOnlyList<BinaryClipboardValue>? formats)
     {

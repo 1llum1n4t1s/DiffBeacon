@@ -165,7 +165,7 @@ internal static partial class HeadlessFolderCopyChecks
             if (held is not null) Answer(held, true); wait(oldCopy); Dialogs.ConfirmationShown = null;
             Report("stale confirmation input-context rejected", beforeOldConfirm.SequenceEqual(Snapshot(left).Concat(Snapshot(right))));
             wait(pane.ComparePathsAsync()); View("same-context-after-stale", all);
-            var ignore = pane.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "大文字小文字を無視"));
+            var ignore = pane.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "大文字と小文字を区別しない"));
             Hit(ignore); wait(pane.ComparePathsAsync()); View("configuration-reset", roots);
             var alternateLeft = Path.Combine(root, "alternate", "left"); var alternateRight = Path.Combine(root, "alternate", "right");
             Put(alternateLeft, "fresh/nested/a.bin", [0x80]); Put(alternateRight, "fresh/nested/a.bin", [0x81]);

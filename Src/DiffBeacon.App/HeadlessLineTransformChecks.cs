@@ -227,7 +227,7 @@ internal static class HeadlessLineTransformChecks
         screenshot("line-transform-static-right.png");
 
         TextBox IgnoreRows() => pane.GetVisualDescendants().OfType<TextBox>().Single(box => box.PlaceholderText == "除外行の正規表現");
-        CheckBox IgnoreBlank() => pane.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "空行を無視"));
+        CheckBox IgnoreBlank() => pane.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "空行を無視する"));
         Load("ignored-regex", "Table", "A,old\r\n", "A,new\r\n", []);
         IgnoreRows().Text = ".*"; pump(pane.CompareProjectAsync()); Settle();
         Verify("regex without general rules ignores raw cell difference", !Table().Comparison.HasDifferences);

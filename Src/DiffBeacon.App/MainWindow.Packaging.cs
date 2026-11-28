@@ -32,22 +32,22 @@ public sealed partial class MainWindow
             choices.Children.Add(new CheckBox { Name = "package-entry-" + i, Content = ProjectTitle(project), IsChecked = ReferenceEquals(panes[i], ActivePane), Tag = panes[i] });
         }
         content.Children.Add(new ScrollViewer { Content = choices, MaxHeight = 220 });
-        foreach (var (name, label, value) in new[] { ("documents", "比較元の文書", true), ("report", "HTMLレポート", false), ("patch", "Unifiedパッチ", false), ("project", "比較プロジェクト", true), ("clipboard", "保存したアーカイブをクリップボードへコピー", false) })
+        foreach (var (name, label, value) in new[] { ("documents", "比較元の文書", true), ("report", UiText.Phrase("Include &report"), false), ("patch", UiText.Phrase("Include &patch"), false), ("project", UiText.Phrase("Include pro&ject"), true), ("clipboard", "保存したアーカイブをクリップボードへコピー", false) })
             content.Children.Add(new CheckBox { Name = "package-" + name, Content = label, IsChecked = value });
         var status = new TextBlock { Name = "package-status", TextWrapping = Avalonia.Media.TextWrapping.Wrap }; content.Children.Add(status);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        var save = new Button { Content = "包装して保存", Name = "package-save" }; var cancel = new Button { Content = "閉じる" };
+        var save = new Button { Content = "包装して保存", Name = "package-save" }; var cancel = new Button { Content = UiText.Phrase("Close") };
         actions.Children.Add(save); actions.Children.Add(cancel); content.Children.Add(actions);
-        var dialog = new Window { Title = "比較文書のアーカイブ包装", Width = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content };
+        var dialog = new Window { Title = UiText.Phrase("Archive Generator"), Width = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content };
         save.Click += async (_, _) =>
         {
             if (_packaging) return;
             var path = await PickPackagingPathAsync();
             if (path is null) return;
-            save.IsEnabled = false; cancel.Content = "中止"; status.Text = "比較文書を包装しています…";
+            save.IsEnabled = false; cancel.Content = UiText.Phrase("&Abort"); status.Text = "比較文書を包装しています…";
             try { var task = PackageFromDialogAsync(dialog, path); PackageTaskObserved?.Invoke(task); await task; status.Text = $"保存しました: {path}"; }
             catch (Exception ex) { status.Text = ex is OperationCanceledException ? "包装を中止しました。" : ex.Message; }
-            finally { save.IsEnabled = true; cancel.Content = "閉じる"; }
+            finally { save.IsEnabled = true; cancel.Content = UiText.Phrase("Close"); }
         };
         cancel.Click += (_, _) => { if (_packaging) CancelPackaging(); else dialog.Close(); };
         dialog.Closing += (_, e) => { if (_packaging) { e.Cancel = true; CancelPackaging(); } };

@@ -16,8 +16,8 @@ internal sealed class BinaryRangeDialog : Window
     internal TextBox Count { get; } = new() { Text = "1" };
     internal TextBox Hex { get; } = new() { AcceptsReturn = true, Height = 120, MaxLength = BinaryEditSession.MaximumFileBytes * 3 };
     internal TextBlock Status { get; } = new() { TextWrapping = TextWrapping.Wrap };
-    internal Button Accept { get; } = new() { Content = "適用" };
-    internal Button Cancel { get; } = new() { Content = "キャンセル" };
+    internal Button Accept { get; } = new() { Content = UiText.Phrase("&Apply") };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel") };
     internal static string Label(BinaryRangeKind kind) => kind switch { BinaryRangeKind.Insert => "バイト挿入", BinaryRangeKind.Overwrite => "バイト上書き", _ => "バイト削除" };
     private BinaryRangeDialog(BinaryRangeKind kind, int length)
     {
