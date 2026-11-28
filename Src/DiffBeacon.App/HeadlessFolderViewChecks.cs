@@ -124,6 +124,30 @@ internal static class HeadlessFolderViewChecks
             && pane.FolderCellValue(factsEntry, "LeftEncoding") == "UTF-8" && pane.FolderCellValue(factsEntry, "LeftEol") == "Win"
             && pane.FolderCellValue(versionEntry, "LeftVersion") == "1.2.3.4" && pane.FolderCellValue(versionEntry, "LeftEol") == "Binary",
             pane.FolderCellValue(factsEntry, "LeftEncoding") + "/" + pane.FolderCellValue(factsEntry, "LeftEol") + "/" + pane.FolderCellValue(versionEntry, "LeftVersion") + "/" + pane.FolderCellValue(versionEntry, "LeftEol"));
+        var companyLeft = Encoding.Unicode.GetBytes("CompanyName\0Acme\0");
+        var companyRight = Encoding.Unicode.GetBytes("CompanyName\0Other\0");
+        var propLeft = Path.Combine(left, "prop.bin");
+        var propRight = Path.Combine(right, "prop.bin");
+        File.WriteAllBytes(propLeft, companyLeft);
+        File.WriteAllBytes(propRight, companyRight);
+        pane.LeftPath.Text = left; pane.RightPath.Text = right;
+        pump(pane.ComparePathsAsync());
+        Dispatcher.UIThread.RunJobs();
+        var countedDiff = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "diff.txt");
+        var sameEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
+        var propEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "prop.bin");
+        var leftOnlyEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "left-only.txt");
+        check("folder columns show difference count, ignored count and binary mark",
+            pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.Differences, FolderColumn.IgnoredDiff, FolderColumn.Binary], reset: false)
+            && pane.FolderCellValue(countedDiff, "Differences") == "1" && pane.FolderCellValue(countedDiff, "IgnoredDiff") == "0" && pane.FolderCellValue(countedDiff, "Binary") == ""
+            && pane.FolderCellValue(sameEntry, "Differences") == "0" && pane.FolderCellValue(versionEntry, "Binary") == "*"
+            && pane.FolderCellValue(leftOnlyEntry, "Differences") == "",
+            pane.FolderCellValue(countedDiff, "Differences") + "/" + pane.FolderCellValue(countedDiff, "IgnoredDiff") + "/" + pane.FolderCellValue(versionEntry, "Binary") + "/" + pane.FolderCellValue(leftOnlyEntry, "Differences"));
+        check("folder columns show version-info properties and join different sides",
+            pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.PropCompany], reset: false)
+            && pane.FolderCellValue(propEntry, "PropCompany") == "Acme|Other",
+            pane.FolderCellValue(propEntry, "PropCompany"));
+        File.Delete(propLeft); File.Delete(propRight);
         pane.ResetFolderColumnsForTest();
         File.Delete(facts); File.Delete(Path.Combine(right, "facts.txt"));
         File.Delete(versionPath); File.Delete(Path.Combine(right, "ver.bin"));
@@ -371,13 +395,14 @@ internal static class HeadlessFolderViewChecks
             // ダイアログの初期状態とキャンセル（ツールメニューと同じ外枠のコマンドから開く）。
             var defaultsTwoWay = FolderColumnCatalog.DefaultTwoWay.Select(column => column.ToString()).ToArray();
             (FolderColumn Column, bool Checked)[] initial = [];
-            string description = ""; bool upAtTop = true, downAtTop = false, focusSelected = false;
+            string description = ""; bool upAtTop = true, downAtTop = false, focusSelected = false; string additional = "";
             FolderColumnsDialog.Shown = dialog =>
             {
                 initial = dialog.Items.ToArray(); description = dialog.DescriptionText;
                 upAtTop = dialog.UpButton.IsEnabled; downAtTop = dialog.DownButton.IsEnabled;
                 dialog.ItemBox(FolderColumn.Folder).Focus(); Dispatcher.UIThread.RunJobs();
                 focusSelected = dialog.SelectedColumn == FolderColumn.Folder && dialog.UpButton.IsEnabled;
+                additional = dialog.AdditionalButton.Content?.ToString() ?? "";
                 Click(dialog.CancelButton);
             };
             pump(pane.ExecuteFrameCommandAsync(FrameCommand.CustomizeColumns)); Dispatcher.UIThread.RunJobs();
@@ -388,6 +413,27 @@ internal static class HeadlessFolderViewChecks
             check("folder columns dialog selects the first column with its description and disables up",
                 description == "ファイル名またはフォルダー名です。" && !upAtTop && downAtTop, description + " up=" + upAtTop + " down=" + downAtTop);
             check("folder columns dialog selects the row whose checkbox gets keyboard focus", focusSelected, "");
+            check("folder columns dialog offers additional properties", additional == "追加プロパティ(_A)", additional);
+            var props = new FolderAdditionalPropertiesDialog([]);
+            string propertyTitle = "";
+            FolderAdditionalPropertiesDialog.Shown = dialog =>
+            {
+                propertyTitle = dialog.Title ?? "";
+                dialog.SelectAvailable(FolderColumn.PropCompany);
+                Click(dialog.AddButton);
+                dialog.SelectChosen(FolderColumn.PropCompany);
+                Click(dialog.RemoveButton);
+                dialog.SelectAvailable(FolderColumn.PropProduct);
+                Click(dialog.AddButton);
+                Click(dialog.OkButton);
+            };
+            var propertyChoice = props.ShowAsync(window);
+            pump(propertyChoice); Dispatcher.UIThread.RunJobs();
+            FolderAdditionalPropertiesDialog.Shown = null;
+            var picked = propertyChoice.IsCompletedSuccessfully ? propertyChoice.Result : null;
+            check("additional properties dialog adds and removes version-info columns",
+                propertyTitle == "追加プロパティ" && picked is [FolderColumn.PropProduct],
+                propertyTitle + " / " + (picked is null ? "none" : string.Join(",", picked)));
             check("folder columns cancel keeps the columns", pane.FolderVisibleColumnNames.SequenceEqual(defaultsTwoWay), string.Join("|", pane.FolderVisibleColumnNames));
 
             // チェックの変更・上へ・説明の追従・OK の無効化を、実際のチェックボックスとボタンで行って OK する。

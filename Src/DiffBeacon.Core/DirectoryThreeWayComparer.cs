@@ -59,6 +59,8 @@ public static partial class DirectoryComparer
             var lr = InitialPair(DirectorySide.Left, DirectorySide.Right, l, r);
             DirectoryThreeWayClassification? classification = null;
             bool? contentBinary = null;
+            int? differences = null;
+            int? ignoredDifferences = null;
             var status = InitialOverall(activePresence);
             if (error is not null) status = DirectoryDifferenceKind.Error;
             else if (activePresence == DirectoryPresence.None) status = DirectoryDifferenceKind.Uncompared;
@@ -80,6 +82,8 @@ public static partial class DirectoryComparer
                         var content = await CompareThreeWayContentAsync(active[0], active[1], active[2],
                             options.TextOptions, options.MaximumContentBytes, cancellationToken).ConfigureAwait(false);
                         contentBinary = content.IsBinary;
+                        differences = content.SignificantCount;
+                        ignoredDifferences = content.IgnoredCount;
                         ml = ml with { Status = content.MiddleLeftEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         mr = mr with { Status = content.MiddleRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         lr = lr with { Status = content.LeftRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
@@ -119,6 +123,11 @@ public static partial class DirectoryComparer
                         status = ml.Status == DirectoryDifferenceKind.Equal && mr.Status == DirectoryDifferenceKind.Equal
                             && lr.Status == DirectoryDifferenceKind.Equal ? DirectoryDifferenceKind.Equal : InitialDifference(activePresence);
                         classification = status == DirectoryDifferenceKind.Equal ? null : LeafClassification(ml.Status, mr.Status, lr.Status);
+                        if (kind == DirectoryEntryKind.File)
+                        {
+                            differences = DirectoryEntry.QuickCompareDifferences;
+                            ignoredDifferences = DirectoryEntry.QuickCompareDifferences;
+                        }
                     }
                 }
                 catch (Exception failure) when (failure is IOException or InvalidDataException or UnauthorizedAccessException
@@ -137,7 +146,8 @@ public static partial class DirectoryComparer
             nodes.Add(relative, new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, error)
             {
                 MiddlePath = m?.Path, MiddleSize = m?.Size, LeftState = l, MiddleState = m, RightState = r,
-                ThreeWay = new(presence, ml, mr, lr, classification), IsBinary = binary
+                ThreeWay = new(presence, ml, mr, lr, classification), IsBinary = binary,
+                DifferenceCount = differences, IgnoredDifferenceCount = ignoredDifferences
             });
             var separator = relative.LastIndexOf('/');
             var parent = separator < 0 ? "" : relative[..separator];

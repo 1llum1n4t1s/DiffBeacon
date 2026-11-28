@@ -12,7 +12,7 @@ namespace DiffBeacon.App;
 /// - OK では、チェックした列を一覧の並び順で表示する（本家の SanitizeOrder と同じく、チェックの無い列は表示しない列として後ろへ回る）。
 /// - チェックが一つも無いと OK は押せない。先頭の項目では「上へ」、末尾の項目では「下へ」を押せない。
 /// - デフォルトは既定の列と順序に戻し、OK したときは列幅も既定に戻す（本家の m_bReset／ResetColumnWidths）。
-/// 本家の「追加プロパティ」（Windows のシェルのプロパティを列にする機能）は対応する機能が無いため置かない。
+/// 追加プロパティは、バージョン情報の文字列を列にする（Windows のシェルのプロパティ一覧は使わない）。
 /// 本家は複数の項目を選んでまとめて移動できるが、ここでは一項目ずつ移動する。
 /// 一覧は ListBox ではなく行の並びを自前で持つ（項目のチェックボックスを並べ替えのたびに作り直さず、親の付け替えも起こさないため）。
 /// </summary>
@@ -33,6 +33,7 @@ internal sealed class FolderColumnsDialog : Window
     private readonly Button _down = new() { Content = UiText.Menu("Move &Down"), Name = "FolderColumnsDown", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _description = new() { Name = "FolderColumnsDescription", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) };
     private readonly Button _defaultsButton = new() { Content = UiText.Phrase("Defaults"), Name = "FolderColumnsDefaults", MinWidth = 90 };
+    private readonly Button _additional = new() { Content = UiText.Menu("&Additional Properties"), Name = "FolderColumnsAdditional", MinWidth = 140 };
     private readonly Button _ok = new() { Content = UiText.Phrase("OK"), Name = "FolderColumnsOk", MinWidth = 70, IsDefault = true };
     private readonly Button _cancel = new() { Content = UiText.Phrase("Cancel"), Name = "FolderColumnsCancel", MinWidth = 70, IsCancel = true };
     private readonly Dictionary<FolderColumn, Row> _rows = [];
@@ -65,6 +66,7 @@ internal sealed class FolderColumnsDialog : Window
 
         var footer = new DockPanel { Margin = new Thickness(12), LastChildFill = false };
         DockPanel.SetDock(_defaultsButton, Dock.Left); footer.Children.Add(_defaultsButton);
+        DockPanel.SetDock(_additional, Dock.Left); footer.Children.Add(_additional);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         right.Children.Add(_ok); right.Children.Add(_cancel);
         DockPanel.SetDock(right, Dock.Right); footer.Children.Add(right);
@@ -76,6 +78,7 @@ internal sealed class FolderColumnsDialog : Window
         _up.Click += (_, _) => MoveSelected(up: true);
         _down.Click += (_, _) => MoveSelected(up: false);
         _defaultsButton.Click += (_, _) => ResetToDefaults();
+        _additional.Click += async (_, _) => await ChooseAdditionalPropertiesAsync();
         _ok.Click += (_, _) => { if (CanAccept) Close(Result()); };
         _cancel.Click += (_, _) => Close(null);
         Select(0);
@@ -118,6 +121,18 @@ internal sealed class FolderColumnsDialog : Window
     internal Button UpButton => _up;
     internal Button DownButton => _down;
     internal Button DefaultsButton => _defaultsButton;
+    internal Button AdditionalButton => _additional;
+
+    /// <summary>追加プロパティで選んだ列だけを、列一覧のチェックへ反映する。</summary>
+    private async Task ChooseAdditionalPropertiesAsync()
+    {
+        var current = FolderColumnCatalog.PropertyColumns.Where(column => _rows[column].Box.IsChecked == true).ToArray();
+        var dialog = new FolderAdditionalPropertiesDialog(current);
+        var chosen = await dialog.ShowAsync(this);
+        if (chosen is null) return;
+        foreach (var column in FolderColumnCatalog.PropertyColumns)
+            _rows[column].Box.IsChecked = chosen.Contains(column);
+    }
     internal CheckBox ItemBox(FolderColumn column) => _rows[column].Box;
     internal void Select(FolderColumn column) => Select(_order.IndexOf(column));
 

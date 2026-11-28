@@ -104,6 +104,8 @@ public sealed partial class ComparisonPane
         FolderColumn.LeftAttributes => FolderSortValue.OfNumber(entry.LeftState is { } left ? FolderColumnCatalog.AttributeKey(left.Attributes) : null),
         FolderColumn.MiddleAttributes => FolderSortValue.OfNumber(entry.MiddleState is { } middle ? FolderColumnCatalog.AttributeKey(middle.Attributes) : null),
         FolderColumn.RightAttributes => FolderSortValue.OfNumber(entry.RightState is { } right ? FolderColumnCatalog.AttributeKey(right.Attributes) : null),
+        FolderColumn.Differences => FolderSortValue.OfNumber(entry.DifferenceCount),
+        FolderColumn.IgnoredDiff => FolderSortValue.OfNumber(entry.IgnoredDifferenceCount),
         FolderColumn.Newer => FolderSortValue.OfOrdinal(FolderCellValue(entry, column)),
         FolderColumn.ResultAbbr => FolderSortValue.OfText(FolderCellValue(entry, FolderColumn.Result)),
         _ => FolderSortValue.OfText(FolderCellValue(entry, column)),

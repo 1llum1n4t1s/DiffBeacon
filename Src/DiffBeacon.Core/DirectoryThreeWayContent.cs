@@ -3,7 +3,7 @@ namespace DiffBeacon.Core;
 public static partial class DirectoryComparer
 {
     private sealed record ThreeWayContent(bool MiddleLeftEqual, bool MiddleRightEqual, bool LeftRightEqual,
-        bool HasSignificantDifferences, bool IsBinary);
+        bool HasSignificantDifferences, bool IsBinary, int SignificantCount, int IgnoredCount);
 
     private static async Task<ThreeWayContent> CompareThreeWayContentAsync(DirectorySideSnapshot? left,
         DirectorySideSnapshot? middle, DirectorySideSnapshot? right, ComparisonOptions? options,
@@ -47,7 +47,7 @@ public static partial class DirectoryComparer
             var ml = EqualBytes(bytes[1], bytes[0], token);
             var mr = EqualBytes(bytes[1], bytes[2], token);
             var lr = EqualBytes(bytes[0], bytes[2], token);
-            return new(ml, mr, lr, !ml || !mr, true);
+            return new(ml, mr, lr, !ml || !mr, true, !ml || !mr ? 1 : 0, 0);
         }
         // 不在は空本文としてFullへ渡す。存在補正は呼び出し元で全体statusだけに適用する。
         var documents = new TextDocument?[3];
@@ -64,7 +64,8 @@ public static partial class DirectoryComparer
                 rightEncodingName: documents[2]?.EncodingName), options, token);
         if (result.LineFallback)
             throw new InvalidDataException("三者Full比較の共有作業上限で厳密比較を完了できませんでした: " + result.LineFallbackReason);
-        return new(result.MiddleLeftEqual, result.MiddleRightEqual, result.LeftRightEqual, result.HasSignificantDifferences, false);
+        return new(result.MiddleLeftEqual, result.MiddleRightEqual, result.LeftRightEqual, result.HasSignificantDifferences, false,
+            result.SignificantCount, result.IgnoredCount);
     }
 
     private static bool EqualBytes(byte[] first, byte[] second, CancellationToken token)

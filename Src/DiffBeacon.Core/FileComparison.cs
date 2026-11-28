@@ -99,6 +99,9 @@ public sealed record DirectorySideSnapshot(string Path, DirectoryEntryKind Kind,
     public string Eol { get; init; } = "";
     /// <summary>ファイルに埋め込まれたバージョン。無ければ空。</summary>
     public string FileVersion { get; init; } = "";
+    /// <summary>バージョン情報の文字列。キーは CompanyName など。無ければ空。</summary>
+    public IReadOnlyDictionary<string, string> VersionStrings { get; init; } = EmptyVersionStrings;
+    internal static readonly IReadOnlyDictionary<string, string> EmptyVersionStrings = new Dictionary<string, string>();
 }
 public sealed record DirectoryComparisonOptions
 {
@@ -125,6 +128,12 @@ public sealed record DirectoryEntry(string RelativePath, string? LeftPath, strin
     public DirectoryThreeWayComparison? ThreeWay { get; init; }
     /// <summary>ファイルの中身がバイナリと判定されたか。フォルダーでは使わない。</summary>
     public bool IsBinary { get; init; }
+    /// <summary>差異の数。null は空欄、-9 は簡易比較の「*」。</summary>
+    public int? DifferenceCount { get; init; }
+    /// <summary>無視した差異の数。null は空欄、-9 は簡易比較の「*」。</summary>
+    public int? IgnoredDifferenceCount { get; init; }
+    /// <summary>簡易比較で差異数を数えていないときの印。本家の DIFFS_UNKNOWN_QUICKCOMPARE。</summary>
+    public const int QuickCompareDifferences = -9;
     public IReadOnlyList<DirectoryEntry> Children { get; init; } = [];
     public bool IsFiltered => (LeftState is null || LeftState.IsFiltered)
         && (RightState is null || RightState.IsFiltered)
@@ -185,6 +194,7 @@ public static partial class DirectoryComparer
             var kind = l is { IsFiltered: false } ? l.Kind : r is { IsFiltered: false } ? r.Kind : l?.Kind ?? r!.Kind;
             var status = l is null ? DirectoryDifferenceKind.RightOnly : r is null ? DirectoryDifferenceKind.LeftOnly : DirectoryDifferenceKind.Equal;
             bool? contentBinary = null;
+            FileComparisonResult? fileResult = null;
             string? errorMessage = l?.Error ?? r?.Error;
             if (errorMessage is not null) status = DirectoryDifferenceKind.Error;
             else if (l is not null && r is not null)
@@ -203,9 +213,9 @@ public static partial class DirectoryComparer
                         if (options.Mode == DirectoryComparisonMode.TimeAndSize) equal = l.Size == r.Size && l.LastWriteTimeUtc == r.LastWriteTimeUtc;
                         else if (options.TextOptions is not null && options.Mode == DirectoryComparisonMode.Content)
                         {
-                            var compared = await FileComparer.CompareAsync(l.Path, r.Path, options.TextOptions, cancellationToken).ConfigureAwait(false);
-                            equal = !compared.HasDifferences;
-                            contentBinary = compared.IsBinary;
+                            fileResult = await FileComparer.CompareAsync(l.Path, r.Path, options.TextOptions, cancellationToken).ConfigureAwait(false);
+                            equal = !fileResult.HasDifferences;
+                            contentBinary = fileResult.IsBinary;
                         }
                         else if (l.Size != r.Size) equal = false;
                         else if (options.Mode == DirectoryComparisonMode.Hash)
@@ -224,10 +234,25 @@ public static partial class DirectoryComparer
                     errorMessage = error.Message;
                 }
             }
+            if (fileResult is null && kind == DirectoryEntryKind.File && l is not null && r is not null
+                && status == DirectoryDifferenceKind.Modified && options.Mode == DirectoryComparisonMode.Content)
+            {
+                try
+                {
+                    fileResult = await FileComparer.CompareAsync(l.Path, r.Path, options.TextOptions, cancellationToken).ConfigureAwait(false);
+                    contentBinary ??= fileResult.IsBinary;
+                }
+                catch (Exception failure) when (failure is IOException or InvalidDataException or UnauthorizedAccessException
+                    or System.Text.DecoderFallbackException)
+                {
+                    // 件数だけ数えられないときは簡易比較の印にする。比較結果そのものは変えない。
+                }
+            }
             var binary = contentBinary ?? (kind == DirectoryEntryKind.File && errorMessage is null
                 && await AnySideBinaryAsync([l, r], cancellationToken).ConfigureAwait(false));
+            var (differences, ignored) = DifferenceCounts(kind, l, r, status, options.Mode, fileResult);
             results.Add(new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, errorMessage)
-                { LeftState = l, RightState = r, IsBinary = binary });
+                { LeftState = l, RightState = r, IsBinary = binary, DifferenceCount = differences, IgnoredDifferenceCount = ignored });
         }
         // 子から先に確定し、除外・未走査の終端と、走査済みの空ディレクトリを分ける。
         var nodes = results.ToDictionary(entry => entry.RelativePath, comparer);
@@ -274,11 +299,13 @@ public static partial class DirectoryComparer
             var buffer = new byte[length];
             if (length > 0) stream.ReadExactly(buffer);
             var binary = BinaryDiffer.IsProbablyBinary(buffer);
+            var version = ReadVersion(stream, buffer);
             return snapshot with
             {
                 TextEncoding = DetectEncoding(buffer, binary),
                 Eol = DetectEol(buffer, binary),
-                FileVersion = DetectVersion(stream, buffer),
+                FileVersion = version.Version,
+                VersionStrings = version.Strings,
             };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -318,16 +345,55 @@ public static partial class DirectoryComparer
         return "Mixed";
     }
 
-    /// <summary>VS_FIXEDFILEINFO の印から FileVersion を読む。Win32 API は使わない。</summary>
-    private static string DetectVersion(FileStream stream, byte[] sample)
+    /// <summary>先頭と、足りなければ末尾のサンプルからバージョン番号と文字列を読む。Win32 API は使わない。</summary>
+    private static (string Version, IReadOnlyDictionary<string, string> Strings) ReadVersion(FileStream stream, byte[] sample)
     {
-        var found = FindVersion(sample);
-        if (found is not null || stream.Length <= sample.Length) return found ?? "";
+        var version = FindVersion(sample);
+        var strings = ReadVersionStrings(sample);
+        if ((version is not null && strings.Count == VersionStringKeys.Length) || stream.Length <= sample.Length)
+            return (version ?? "", strings);
         var tail = (int)Math.Min(65536, stream.Length);
         stream.Seek(-tail, SeekOrigin.End);
         var end = new byte[tail];
         stream.ReadExactly(end);
-        return FindVersion(end) ?? "";
+        version ??= FindVersion(end);
+        var tailStrings = ReadVersionStrings(end);
+        if (tailStrings.Count > 0 && strings.Count < VersionStringKeys.Length)
+        {
+            if (strings.Count == 0) strings = tailStrings;
+            else
+            {
+                var merged = new Dictionary<string, string>(strings);
+                foreach (var pair in tailStrings) merged.TryAdd(pair.Key, pair.Value);
+                strings = merged;
+            }
+        }
+        return (version ?? "", strings);
+    }
+
+    private static readonly string[] VersionStringKeys =
+        ["CompanyName", "FileDescription", "ProductName", "ProductVersion", "LegalCopyright", "OriginalFilename", "Comments"];
+
+    /// <summary>UTF-16 のキーの直後にある値を読む。</summary>
+    private static IReadOnlyDictionary<string, string> ReadVersionStrings(ReadOnlySpan<byte> bytes)
+    {
+        var found = new Dictionary<string, string>();
+        foreach (var key in VersionStringKeys)
+        {
+            var needle = System.Text.Encoding.Unicode.GetBytes(key);
+            for (var i = 0; i + needle.Length + 4 <= bytes.Length; i++)
+            {
+                if (!bytes.Slice(i, needle.Length).SequenceEqual(needle)) continue;
+                var cursor = i + needle.Length;
+                while (cursor + 1 < bytes.Length && bytes[cursor] == 0 && bytes[cursor + 1] == 0) cursor += 2;
+                var end = cursor;
+                while (end + 1 < bytes.Length && (bytes[end] != 0 || bytes[end + 1] != 0)) end += 2;
+                if (end == cursor) continue;
+                var value = System.Text.Encoding.Unicode.GetString(bytes[cursor..end]).Trim();
+                if (value.Length > 0) { found[key] = value; break; }
+            }
+        }
+        return found.Count == 0 ? DirectorySideSnapshot.EmptyVersionStrings : found;
     }
 
     /// <summary>0xFEEF04BD の直後の二つの DWORD を「上位.下位.上位.下位」にする。</summary>
@@ -341,6 +407,24 @@ public static partial class DirectoryComparer
             return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}");
         }
         return null;
+    }
+
+    /// <summary>両者があるファイルの差異数。簡易比較は -9、片側だけとフォルダーは null。</summary>
+    private static (int? Differences, int? Ignored) DifferenceCounts(DirectoryEntryKind kind, DirectorySideSnapshot? left,
+        DirectorySideSnapshot? right, DirectoryDifferenceKind status, DirectoryComparisonMode mode, FileComparisonResult? file)
+    {
+        if (kind != DirectoryEntryKind.File || left is null || right is null || status is DirectoryDifferenceKind.LeftOnly
+            or DirectoryDifferenceKind.RightOnly or DirectoryDifferenceKind.Uncompared or DirectoryDifferenceKind.Error or DirectoryDifferenceKind.TypeConflict)
+            return (null, null);
+        if (file?.TextDiff is { } text)
+            return (text.Blocks.Count, text.Rows.Count(row => row.IsIgnored));
+        if (file?.BinaryDiff is { } binary)
+            return (binary.Differences.Count, 0);
+        if (status == DirectoryDifferenceKind.Equal)
+            return (0, 0);
+        if (mode != DirectoryComparisonMode.Content)
+            return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);
+        return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);
     }
 
     /// <summary>先頭 8 KiB を見て、そのファイルがバイナリかを返す。</summary>

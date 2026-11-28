@@ -7,6 +7,7 @@ public sealed record DirectoryTextThreeWayResult
     public bool LeftRightEqual { get; init; }
     public bool HasSignificantDifferences { get; init; }
     public int SignificantCount { get; init; }
+    public int IgnoredCount { get; init; }
     public int LineWorkUsed { get; init; }
     public bool LineFallback { get; init; }
     public string? LineFallbackReason { get; init; }
@@ -72,9 +73,11 @@ public static class DirectoryTextComparer
         }
         var merged = Merge(pairs[0], pairs[1], texts[0], texts[2], options, cancellationToken);
         var significant = merged.Count(range => range.Op != 5);
+        // Op 5 は一致した範囲なので、無視した差異には数えない。三者の無視した差異は別途持たない。
+        var ignored = 0;
         cancellationToken.ThrowIfCancellationRequested();
         return new(new() { MiddleLeftEqual = equal[0], MiddleRightEqual = equal[1], LeftRightEqual = equal[2],
-            HasSignificantDifferences = significant != 0, SignificantCount = significant,
+            HasSignificantDifferences = significant != 0, SignificantCount = significant, IgnoredCount = ignored,
             LineWorkUsed = budget.Used }, pairs, merged);
     }
 

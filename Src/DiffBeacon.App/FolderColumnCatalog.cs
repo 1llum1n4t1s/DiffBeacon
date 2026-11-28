@@ -5,7 +5,7 @@ namespace DiffBeacon.App;
 /// <summary>
 /// フォルダー一覧の列。本家WinMergeの DirViewColItems.cpp（f_cols／f_cols3）のうち、
 /// DiffBeacon の比較結果（DirectoryEntry と各側の DirectorySideSnapshot）から値を出せる列だけを持つ。
-/// 作成日時・バージョン・文字コード・改行・差異の数・バイナリ・プラグインの列は、比較モデルに値が無いため持たない（MIGRATION.md に記載）。
+/// 展開プラグインの列は、プラグインを呼ぶ経路が無いため持たない（MIGRATION.md に記載）。
 /// 列の識別子は保存する設定（folder-columns.json）にそのまま書くので、名前を変えない。
 /// </summary>
 internal enum FolderColumn
@@ -14,6 +14,8 @@ internal enum FolderColumn
     LeftVersion, MiddleVersion, RightVersion, LeftEol, MiddleEol, RightEol, LeftEncoding, MiddleEncoding, RightEncoding, Extension,
     LeftSize, MiddleSize, RightSize, LeftSizeShort, MiddleSizeShort, RightSizeShort,
     Newer, ResultAbbr, LeftAttributes, MiddleAttributes, RightAttributes,
+    Differences, IgnoredDiff, Binary,
+    PropCompany, PropDescription, PropProduct, PropProductVersion, PropCopyright, PropOriginalFilename, PropComments,
 }
 
 /// <summary>列の見出し・説明（Japanese.po の訳）と既定の幅。Width が負の列は、既定の配置で一覧の幅に合わせて伸縮する（* の比率）。</summary>
@@ -50,6 +52,16 @@ internal static class FolderColumnCatalog
         Newer, ResultAbbr,
         new(FolderColumn.LeftAttributes, "左属性", "左側の属性です。", 50),
         new(FolderColumn.RightAttributes, "右属性", "右側の属性です。", 50),
+        new(FolderColumn.Binary, "バイナリ", "バイナリ ファイルの場合にアスタリスク (*) を表示します。", 70),
+        new(FolderColumn.Differences, "差異", "ファイル内の差異の数です。この数値は無視した差異数を含みません。", 80),
+        new(FolderColumn.IgnoredDiff, "無視した差異数", "ファイル内で無視した差異の数です。この差異は比較設定によって無視され、マージされません。", 110),
+        new(FolderColumn.PropCompany, "会社名", "ファイルのバージョン情報にある会社名です。", 120),
+        new(FolderColumn.PropDescription, "説明", "ファイルのバージョン情報にある説明です。", 140),
+        new(FolderColumn.PropProduct, "製品名", "ファイルのバージョン情報にある製品名です。", 120),
+        new(FolderColumn.PropProductVersion, "製品バージョン", "ファイルのバージョン情報にある製品バージョンです。", 110),
+        new(FolderColumn.PropCopyright, "著作権", "ファイルのバージョン情報にある著作権表示です。", 140),
+        new(FolderColumn.PropOriginalFilename, "元のファイル名", "ファイルのバージョン情報にある元のファイル名です。", 130),
+        new(FolderColumn.PropComments, "コメント", "ファイルのバージョン情報にあるコメントです。", 140),
     ];
 
     /// <summary>三者比較で選べる列（本家 f_cols3 の論理順）。</summary>
@@ -82,6 +94,16 @@ internal static class FolderColumnCatalog
         new(FolderColumn.LeftAttributes, "左属性", "左側の属性です。", 50),
         new(FolderColumn.MiddleAttributes, "中属性", "中央の属性です。", 50),
         new(FolderColumn.RightAttributes, "右属性", "右側の属性です。", 50),
+        new(FolderColumn.Binary, "バイナリ", "バイナリ ファイルの場合にアスタリスク (*) を表示します。", 70),
+        new(FolderColumn.Differences, "差異", "ファイル内の差異の数です。この数値は無視した差異数を含みません。", 80),
+        new(FolderColumn.IgnoredDiff, "無視した差異数", "ファイル内で無視した差異の数です。この差異は比較設定によって無視され、マージされません。", 110),
+        new(FolderColumn.PropCompany, "会社名", "ファイルのバージョン情報にある会社名です。", 120),
+        new(FolderColumn.PropDescription, "説明", "ファイルのバージョン情報にある説明です。", 140),
+        new(FolderColumn.PropProduct, "製品名", "ファイルのバージョン情報にある製品名です。", 120),
+        new(FolderColumn.PropProductVersion, "製品バージョン", "ファイルのバージョン情報にある製品バージョンです。", 110),
+        new(FolderColumn.PropCopyright, "著作権", "ファイルのバージョン情報にある著作権表示です。", 140),
+        new(FolderColumn.PropOriginalFilename, "元のファイル名", "ファイルのバージョン情報にある元のファイル名です。", 130),
+        new(FolderColumn.PropComments, "コメント", "ファイルのバージョン情報にあるコメントです。", 140),
     ];
 
     /// <summary>既定で表示する列と順序（本家の phy_col が 0 以上の列）。追加した列は既定では表示しない。</summary>
@@ -89,6 +111,24 @@ internal static class FolderColumnCatalog
         [FolderColumn.Name, FolderColumn.Folder, FolderColumn.Result, FolderColumn.LeftDate, FolderColumn.RightDate, FolderColumn.Extension];
     internal static readonly FolderColumn[] DefaultThreeWay =
         [FolderColumn.Name, FolderColumn.Folder, FolderColumn.Result, FolderColumn.LeftDate, FolderColumn.MiddleDate, FolderColumn.RightDate, FolderColumn.Extension];
+
+    internal static readonly FolderColumn[] PropertyColumns =
+    [
+        FolderColumn.PropCompany, FolderColumn.PropDescription, FolderColumn.PropProduct, FolderColumn.PropProductVersion,
+        FolderColumn.PropCopyright, FolderColumn.PropOriginalFilename, FolderColumn.PropComments,
+    ];
+
+    internal static string PropertyKey(FolderColumn column) => column switch
+    {
+        FolderColumn.PropCompany => "CompanyName",
+        FolderColumn.PropDescription => "FileDescription",
+        FolderColumn.PropProduct => "ProductName",
+        FolderColumn.PropProductVersion => "ProductVersion",
+        FolderColumn.PropCopyright => "LegalCopyright",
+        FolderColumn.PropOriginalFilename => "OriginalFilename",
+        FolderColumn.PropComments => "Comments",
+        _ => "",
+    };
 
     internal static FolderColumnInfo[] For(bool threeWay) => threeWay ? ThreeWay : TwoWay;
     internal static FolderColumn[] Defaults(bool threeWay) => threeWay ? DefaultThreeWay : DefaultTwoWay;

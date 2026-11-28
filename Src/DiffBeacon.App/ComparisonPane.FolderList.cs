@@ -237,8 +237,35 @@ public sealed partial class ComparisonPane
             FolderColumn.LeftAttributes => entry.LeftState is { } left ? FolderColumnCatalog.Attributes(left.Attributes) : "",
             FolderColumn.MiddleAttributes => entry.MiddleState is { } middle ? FolderColumnCatalog.Attributes(middle.Attributes) : "",
             FolderColumn.RightAttributes => entry.RightState is { } right ? FolderColumnCatalog.Attributes(right.Attributes) : "",
+            FolderColumn.Differences => CountText(entry.DifferenceCount),
+            FolderColumn.IgnoredDiff => CountText(entry.IgnoredDifferenceCount),
+            FolderColumn.Binary => entry.EntryKind == DirectoryEntryKind.File && entry.IsBinary ? "*" : "",
+            FolderColumn.PropCompany or FolderColumn.PropDescription or FolderColumn.PropProduct or FolderColumn.PropProductVersion
+                or FolderColumn.PropCopyright or FolderColumn.PropOriginalFilename or FolderColumn.PropComments
+                => PropertyText(entry, FolderColumnCatalog.PropertyKey(column)),
             _ => "",
         };
+        static string CountText(int? count) => count switch
+        {
+            null => "",
+            DirectoryEntry.QuickCompareDifferences => "*",
+            _ => count.Value.ToString(System.Globalization.CultureInfo.CurrentCulture),
+        };
+        static string PropertyText(DirectoryEntry entry, string key)
+        {
+            var parts = new List<string>();
+            void Add(DirectorySideSnapshot? side, bool includeMissing)
+            {
+                if (side is null && !includeMissing) return;
+                parts.Add(side?.VersionStrings.TryGetValue(key, out var value) == true ? value : "");
+            }
+            var threeWay = entry.ThreeWay is not null;
+            Add(entry.LeftState, threeWay);
+            if (threeWay) Add(entry.MiddleState, true);
+            Add(entry.RightState, threeWay);
+            if (parts.Count == 0 || parts.All(string.IsNullOrEmpty)) return "";
+            return parts.All(part => part == parts[0]) ? parts[0] : string.Join('|', parts);
+        }
     }
 
     /// <summary>ファイルのバイト数。フォルダーと無い側は null（本家の DIFFITEM はフォルダーのサイズを -1 として空欄にする）。</summary>
