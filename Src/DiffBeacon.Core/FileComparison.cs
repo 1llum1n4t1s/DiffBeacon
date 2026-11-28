@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Security.Cryptography;
 
 namespace DiffBeacon.Core;
@@ -92,6 +93,12 @@ public sealed record DirectorySideSnapshot(string Path, DirectoryEntryKind Kind,
 {
     /// <summary>作成日時。取得できないときは null。</summary>
     public DateTime? CreationTimeUtc { get; init; }
+    /// <summary>BOM かサンプルから読んだ文字コード名。バイナリや不明なときは空。</summary>
+    public string TextEncoding { get; init; } = "";
+    /// <summary>改行の種類。Win、Unix、Mac、Mixed、Binary。無ければ空。</summary>
+    public string Eol { get; init; } = "";
+    /// <summary>ファイルに埋め込まれたバージョン。無ければ空。</summary>
+    public string FileVersion { get; init; } = "";
 }
 public sealed record DirectoryComparisonOptions
 {
@@ -256,6 +263,86 @@ public static partial class DirectoryComparer
         };
     }
 
+    /// <summary>ファイルなら文字コード、改行、埋め込みバージョンをサンプルから読む。</summary>
+    private static DirectorySideSnapshot ReadFileFacts(DirectorySideSnapshot snapshot)
+    {
+        if (snapshot.Kind != DirectoryEntryKind.File || snapshot.LinkTarget is not null) return snapshot;
+        try
+        {
+            using var stream = File.OpenRead(snapshot.Path);
+            var length = (int)Math.Min(stream.Length, 65536);
+            var buffer = new byte[length];
+            if (length > 0) stream.ReadExactly(buffer);
+            var binary = BinaryDiffer.IsProbablyBinary(buffer);
+            return snapshot with
+            {
+                TextEncoding = DetectEncoding(buffer, binary),
+                Eol = DetectEol(buffer, binary),
+                FileVersion = DetectVersion(stream, buffer),
+            };
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return snapshot;
+        }
+    }
+
+    /// <summary>BOM があるときだけ文字コード名を返す。</summary>
+    private static string DetectEncoding(ReadOnlySpan<byte> bytes, bool binary)
+    {
+        if (binary || bytes.Length < 2) return "";
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF) return "UTF-8";
+        if (bytes[0] == 0xFF && bytes[1] == 0xFE) return "UTF-16 LE";
+        if (bytes[0] == 0xFE && bytes[1] == 0xFF) return "UTF-16 BE";
+        return "";
+    }
+
+    /// <summary>本家の Win / Unix / Mac / Mixed / Binary。サンプル内の改行だけを数える。</summary>
+    private static string DetectEol(ReadOnlySpan<byte> bytes, bool binary)
+    {
+        if (binary) return bytes.Length == 0 ? "" : "Binary";
+        var crlf = 0; var cr = 0; var lf = 0;
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] == (byte)'\r')
+            {
+                if (i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n') { crlf++; i++; }
+                else cr++;
+            }
+            else if (bytes[i] == (byte)'\n') lf++;
+        }
+        if (crlf == 0 && cr == 0 && lf == 0) return "";
+        if (crlf > 0 && cr == 0 && lf == 0) return "Win";
+        if (crlf == 0 && cr > 0 && lf == 0) return "Mac";
+        if (crlf == 0 && cr == 0 && lf > 0) return "Unix";
+        return "Mixed";
+    }
+
+    /// <summary>VS_FIXEDFILEINFO の印から FileVersion を読む。Win32 API は使わない。</summary>
+    private static string DetectVersion(FileStream stream, byte[] sample)
+    {
+        var found = FindVersion(sample);
+        if (found is not null || stream.Length <= sample.Length) return found ?? "";
+        var tail = (int)Math.Min(65536, stream.Length);
+        stream.Seek(-tail, SeekOrigin.End);
+        var end = new byte[tail];
+        stream.ReadExactly(end);
+        return FindVersion(end) ?? "";
+    }
+
+    /// <summary>0xFEEF04BD の直後の二つの DWORD を「上位.下位.上位.下位」にする。</summary>
+    private static string? FindVersion(ReadOnlySpan<byte> bytes)
+    {
+        for (var i = 0; i + 16 <= bytes.Length; i++)
+        {
+            if (bytes[i] != 0xBD || bytes[i + 1] != 0x04 || bytes[i + 2] != 0xEF || bytes[i + 3] != 0xFE) continue;
+            var ms = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(i + 8)..]);
+            var ls = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(i + 12)..]);
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}");
+        }
+        return null;
+    }
+
     /// <summary>先頭 8 KiB を見て、そのファイルがバイナリかを返す。</summary>
     private static async Task<bool> ProbeBinaryAsync(string path, CancellationToken token)
     {
@@ -321,15 +408,15 @@ public static partial class DirectoryComparer
                         try { if (!link) options.EntryTypeValidator?.Invoke(item.FullName, kind); }
                         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                         {
-                            entries[relative] = new(item.FullName, kind, 0, item.LastWriteTimeUtc, attributes,
-                                false, DirectoryScanState.Error, Error: error.Message) { CreationTimeUtc = item.CreationTimeUtc };
+                            entries[relative] = ReadFileFacts(new(item.FullName, kind, 0, item.LastWriteTimeUtc, attributes,
+                                false, DirectoryScanState.Error, Error: error.Message) { CreationTimeUtc = item.CreationTimeUtc });
                             continue;
                         }
                         var size = item is FileInfo file && !link ? file.Length : 0;
                         var writeTime = item.LastWriteTimeUtc;
-                        entries[relative] = new(item.FullName, kind, size, writeTime, attributes, false,
+                        entries[relative] = ReadFileFacts(new(item.FullName, kind, size, writeTime, attributes, false,
                             kind == DirectoryEntryKind.Directory ? DirectoryScanState.Unscanned : DirectoryScanState.NotApplicable,
-                            link ? item.LinkTarget : null) { CreationTimeUtc = item.CreationTimeUtc };
+                            link ? item.LinkTarget : null) { CreationTimeUtc = item.CreationTimeUtc });
                     }
                     if (entries.TryGetValue(parent, out var scanned))
                         entries[parent] = scanned with { ScanState = DirectoryScanState.Scanned };

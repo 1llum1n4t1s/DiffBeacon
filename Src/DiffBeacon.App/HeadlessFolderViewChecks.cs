@@ -108,7 +108,26 @@ internal static class HeadlessFolderViewChecks
         var same = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
         check("folder created-time column shows the file creation time", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false)
             && pane.FolderCellValue(same, "LeftCreated") == created, pane.FolderCellValue(same, "LeftCreated") + " / " + created);
+        var facts = Path.Combine(left, "facts.txt");
+        File.WriteAllBytes(facts, Encoding.UTF8.GetPreamble().Concat("a\r\nb\r\n"u8.ToArray()).ToArray());
+        File.Copy(facts, Path.Combine(right, "facts.txt"), overwrite: true);
+        var versionPath = Path.Combine(left, "ver.bin");
+        var version = new byte[] { 0xBD, 0x04, 0xEF, 0xFE, 0, 0, 0, 0, 0x02, 0x00, 0x01, 0x00, 0x04, 0x00, 0x03, 0x00 };
+        File.WriteAllBytes(versionPath, version);
+        File.Copy(versionPath, Path.Combine(right, "ver.bin"), overwrite: true);
+        pane.LeftPath.Text = left; pane.RightPath.Text = right;
+        pump(pane.ComparePathsAsync());
+        Dispatcher.UIThread.RunJobs();
+        var factsEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "facts.txt");
+        var versionEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "ver.bin");
+        check("folder columns read encoding, eol and embedded version", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftEncoding, FolderColumn.LeftEol, FolderColumn.LeftVersion], reset: false)
+            && pane.FolderCellValue(factsEntry, "LeftEncoding") == "UTF-8" && pane.FolderCellValue(factsEntry, "LeftEol") == "Win"
+            && pane.FolderCellValue(versionEntry, "LeftVersion") == "1.2.3.4" && pane.FolderCellValue(versionEntry, "LeftEol") == "Binary",
+            pane.FolderCellValue(factsEntry, "LeftEncoding") + "/" + pane.FolderCellValue(factsEntry, "LeftEol") + "/" + pane.FolderCellValue(versionEntry, "LeftVersion") + "/" + pane.FolderCellValue(versionEntry, "LeftEol"));
         pane.ResetFolderColumnsForTest();
+        File.Delete(facts); File.Delete(Path.Combine(right, "facts.txt"));
+        File.Delete(versionPath); File.Delete(Path.Combine(right, "ver.bin"));
+        pump(pane.ComparePathsAsync());
         Dispatcher.UIThread.RunJobs();
         var roots = pane.FolderRootPathTexts;
         check("folder view root bars show compared folders", roots.Count == 2 && SamePath(roots[0], left) && SamePath(roots[1], right), string.Join("|", roots));

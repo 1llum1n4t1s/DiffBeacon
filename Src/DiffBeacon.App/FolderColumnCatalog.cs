@@ -10,7 +10,8 @@ namespace DiffBeacon.App;
 /// </summary>
 internal enum FolderColumn
 {
-    Name, Folder, Result, LeftDate, MiddleDate, RightDate, LeftCreated, MiddleCreated, RightCreated, Extension,
+    Name, Folder, Result, LeftDate, MiddleDate, RightDate, LeftCreated, MiddleCreated, RightCreated,
+    LeftVersion, MiddleVersion, RightVersion, LeftEol, MiddleEol, RightEol, LeftEncoding, MiddleEncoding, RightEncoding, Extension,
     LeftSize, MiddleSize, RightSize, LeftSizeShort, MiddleSizeShort, RightSizeShort,
     Newer, ResultAbbr, LeftAttributes, MiddleAttributes, RightAttributes,
 }
@@ -35,6 +36,12 @@ internal static class FolderColumnCatalog
         new(FolderColumn.RightDate, "右更新日時", "右側の更新日時です。", 140),
         new(FolderColumn.LeftCreated, "左作成日時", "左側の作成日時です。", 140),
         new(FolderColumn.RightCreated, "右作成日時", "右側の作成日時です。", 140),
+        new(FolderColumn.LeftVersion, "左バージョン", "左側のファイルバージョンです。", 90),
+        new(FolderColumn.RightVersion, "右バージョン", "右側のファイルバージョンです。", 90),
+        new(FolderColumn.LeftEol, "左EOL", "左側の改行です。", 70),
+        new(FolderColumn.RightEol, "右EOL", "右側の改行です。", 70),
+        new(FolderColumn.LeftEncoding, "左文字コード", "左側の文字コードです。", 90),
+        new(FolderColumn.RightEncoding, "右文字コード", "右側の文字コードです。", 90),
         Extension,
         new(FolderColumn.LeftSize, "左サイズ", "左側ファイルのバイト数です。", 90, true),
         new(FolderColumn.RightSize, "右サイズ", "右側ファイルのバイト数です。", 90, true),
@@ -55,6 +62,15 @@ internal static class FolderColumnCatalog
         new(FolderColumn.LeftCreated, "左作成日時", "左側の作成日時です。", 140),
         new(FolderColumn.MiddleCreated, "中作成日時", "中央の作成日時です。", 140),
         new(FolderColumn.RightCreated, "右作成日時", "右側の作成日時です。", 140),
+        new(FolderColumn.LeftVersion, "左バージョン", "左側のファイルバージョンです。", 90),
+        new(FolderColumn.MiddleVersion, "中バージョン", "中央のファイルバージョンです。", 90),
+        new(FolderColumn.RightVersion, "右バージョン", "右側のファイルバージョンです。", 90),
+        new(FolderColumn.LeftEol, "左EOL", "左側の改行です。", 70),
+        new(FolderColumn.MiddleEol, "中EOL", "中央の改行です。", 70),
+        new(FolderColumn.RightEol, "右EOL", "右側の改行です。", 70),
+        new(FolderColumn.LeftEncoding, "左文字コード", "左側の文字コードです。", 90),
+        new(FolderColumn.MiddleEncoding, "中文字コード", "中央の文字コードです。", 90),
+        new(FolderColumn.RightEncoding, "右文字コード", "右側の文字コードです。", 90),
         Extension,
         new(FolderColumn.LeftSize, "左サイズ", "左側ファイルのバイト数です。", 90, true),
         new(FolderColumn.MiddleSize, "中サイズ", "中央ファイルのバイト数です。", 90, true),
