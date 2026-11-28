@@ -276,6 +276,7 @@ public sealed partial class ComparisonPane
     {
         if (_owner is not MainWindow window) return true;
         if (entry.IsFiltered) return window.ShowSkippedItems;
+        if (entry.EntryKind == DirectoryEntryKind.File && entry.IsBinary && !window.ShowBinaryFiles) return false;
         return entry.Status switch
         {
             DirectoryDifferenceKind.Equal => window.ShowIdenticalItems,

@@ -72,6 +72,8 @@ internal sealed record TextViewSettings
     public bool ShowUniqueRightItems { get; init; } = true;
     /// <summary>フォルダー一覧のスキップ項目。既定は出す。</summary>
     public bool ShowSkippedItems { get; init; } = true;
+    /// <summary>フォルダー一覧のバイナリファイル。既定は出す。</summary>
+    public bool ShowBinaryFiles { get; init; } = true;
 }
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true,

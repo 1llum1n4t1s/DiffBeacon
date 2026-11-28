@@ -112,6 +112,8 @@ public sealed record DirectoryEntry(string RelativePath, string? LeftPath, strin
     public long? MiddleSize { get; init; }
     public DirectorySideSnapshot? MiddleState { get; init; }
     public DirectoryThreeWayComparison? ThreeWay { get; init; }
+    /// <summary>ファイルの中身がバイナリと判定されたか。フォルダーでは使わない。</summary>
+    public bool IsBinary { get; init; }
     public IReadOnlyList<DirectoryEntry> Children { get; init; } = [];
     public bool IsFiltered => (LeftState is null || LeftState.IsFiltered)
         && (RightState is null || RightState.IsFiltered)
@@ -171,6 +173,7 @@ public static partial class DirectoryComparer
             right.TryGetValue(relative, out var r);
             var kind = l is { IsFiltered: false } ? l.Kind : r is { IsFiltered: false } ? r.Kind : l?.Kind ?? r!.Kind;
             var status = l is null ? DirectoryDifferenceKind.RightOnly : r is null ? DirectoryDifferenceKind.LeftOnly : DirectoryDifferenceKind.Equal;
+            bool? contentBinary = null;
             string? errorMessage = l?.Error ?? r?.Error;
             if (errorMessage is not null) status = DirectoryDifferenceKind.Error;
             else if (l is not null && r is not null)
@@ -188,7 +191,11 @@ public static partial class DirectoryComparer
                         bool equal;
                         if (options.Mode == DirectoryComparisonMode.TimeAndSize) equal = l.Size == r.Size && l.LastWriteTimeUtc == r.LastWriteTimeUtc;
                         else if (options.TextOptions is not null && options.Mode == DirectoryComparisonMode.Content)
-                            equal = !(await FileComparer.CompareAsync(l.Path, r.Path, options.TextOptions, cancellationToken).ConfigureAwait(false)).HasDifferences;
+                        {
+                            var compared = await FileComparer.CompareAsync(l.Path, r.Path, options.TextOptions, cancellationToken).ConfigureAwait(false);
+                            equal = !compared.HasDifferences;
+                            contentBinary = compared.IsBinary;
+                        }
                         else if (l.Size != r.Size) equal = false;
                         else if (options.Mode == DirectoryComparisonMode.Hash)
                         {
@@ -206,8 +213,10 @@ public static partial class DirectoryComparer
                     errorMessage = error.Message;
                 }
             }
+            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && errorMessage is null
+                && await AnySideBinaryAsync([l, r], cancellationToken).ConfigureAwait(false));
             results.Add(new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, errorMessage)
-                { LeftState = l, RightState = r });
+                { LeftState = l, RightState = r, IsBinary = binary });
         }
         // 子から先に確定し、除外・未走査の終端と、走査済みの空ディレクトリを分ける。
         var nodes = results.ToDictionary(entry => entry.RelativePath, comparer);
@@ -241,6 +250,26 @@ public static partial class DirectoryComparer
         {
             AllEntries = Array.AsReadOnly(allEntries), RootNodes = Array.AsReadOnly(roots), Options = options
         };
+    }
+
+    /// <summary>先頭 8 KiB を見て、そのファイルがバイナリかを返す。</summary>
+    private static async Task<bool> ProbeBinaryAsync(string path, CancellationToken token)
+    {
+        await using var stream = File.OpenRead(path);
+        var buffer = new byte[8192];
+        var read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), token).ConfigureAwait(false);
+        return BinaryDiffer.IsProbablyBinary(buffer.AsSpan(0, read));
+    }
+
+    /// <summary>存在するファイル側のどれかがバイナリなら真。</summary>
+    private static async Task<bool> AnySideBinaryAsync(IEnumerable<DirectorySideSnapshot?> sides, CancellationToken token)
+    {
+        foreach (var side in sides)
+        {
+            if (side is not { Kind: DirectoryEntryKind.File, IsFiltered: false, Error: null }) continue;
+            if (await ProbeBinaryAsync(side.Path, token).ConfigureAwait(false)) return true;
+        }
+        return false;
     }
 
     private static Dictionary<string, DirectorySideSnapshot>[] ScanSides(string[] roots, DirectoryComparisonOptions options,

@@ -84,6 +84,7 @@ public sealed partial class MainWindow : Window
         _showUniqueMiddleItems = textViewOptionsStore.Current.ShowUniqueMiddleItems;
         _showUniqueRightItems = textViewOptionsStore.Current.ShowUniqueRightItems;
         _showSkippedItems = textViewOptionsStore.Current.ShowSkippedItems;
+        _showBinaryFiles = textViewOptionsStore.Current.ShowBinaryFiles;
         _tabBarOnTitleBar = textViewOptionsStore.Current.TabBarOnTitleBar;
         _externalEditorCommand = textViewOptionsStore.Current.ExternalEditorCommand;
         _ocrCommand = textViewOptionsStore.Current.OcrCommand;

@@ -58,6 +58,7 @@ public static partial class DirectoryComparer
             var mr = InitialPair(DirectorySide.Middle, DirectorySide.Right, m, r);
             var lr = InitialPair(DirectorySide.Left, DirectorySide.Right, l, r);
             DirectoryThreeWayClassification? classification = null;
+            bool? contentBinary = null;
             var status = InitialOverall(activePresence);
             if (error is not null) status = DirectoryDifferenceKind.Error;
             else if (activePresence == DirectoryPresence.None) status = DirectoryDifferenceKind.Uncompared;
@@ -78,6 +79,7 @@ public static partial class DirectoryComparer
                     {
                         var content = await CompareThreeWayContentAsync(active[0], active[1], active[2],
                             options.TextOptions, options.MaximumContentBytes, cancellationToken).ConfigureAwait(false);
+                        contentBinary = content.IsBinary;
                         ml = ml with { Status = content.MiddleLeftEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         mr = mr with { Status = content.MiddleRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         lr = lr with { Status = content.LeftRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
@@ -130,10 +132,12 @@ public static partial class DirectoryComparer
                     classification = null;
                 }
             }
+            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && error is null
+                && await AnySideBinaryAsync(states, cancellationToken).ConfigureAwait(false));
             nodes.Add(relative, new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, error)
             {
                 MiddlePath = m?.Path, MiddleSize = m?.Size, LeftState = l, MiddleState = m, RightState = r,
-                ThreeWay = new(presence, ml, mr, lr, classification)
+                ThreeWay = new(presence, ml, mr, lr, classification), IsBinary = binary
             });
             var separator = relative.LastIndexOf('/');
             var parent = separator < 0 ? "" : relative[..separator];

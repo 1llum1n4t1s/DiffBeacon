@@ -9,19 +9,20 @@ public sealed partial class ComparisonPane
     /// <summary>自己検証が、比較統計のダイアログが出たときに読む。</summary>
     internal Action<Window>? FolderStatisticsShown { get; set; }
 
-    /// <summary>フォルダー比較の統計。バイナリかどうかは行が持たないので、ファイル数に含める。</summary>
-    internal static IReadOnlyList<(string Label, int Folders, int Files)> CountFolderStatistics(DirectoryComparisonResult model)
+    /// <summary>フォルダー比較の統計。ファイルはテキストとバイナリを分ける。</summary>
+    internal static IReadOnlyList<(string Label, int Folders, int Files, int BinaryFiles)> CountFolderStatistics(DirectoryComparisonResult model)
     {
-        int Of(DirectoryEntryKind kind, params DirectoryDifferenceKind[] statuses) => model.AllEntries.Count(entry => entry.EntryKind == kind && !entry.IsFiltered && entry.Error is null && statuses.Contains(entry.Status));
-        int Skipped(DirectoryEntryKind kind) => model.AllEntries.Count(entry => entry.IsFiltered && entry.EntryKind == kind);
+        int Of(DirectoryEntryKind kind, bool? binary, params DirectoryDifferenceKind[] statuses) => model.AllEntries.Count(entry =>
+            entry.EntryKind == kind && !entry.IsFiltered && entry.Error is null && statuses.Contains(entry.Status) && (binary is null || entry.IsBinary == binary));
+        int Skipped(DirectoryEntryKind kind, bool binary) => model.AllEntries.Count(entry => entry.IsFiltered && entry.EntryKind == kind && entry.IsBinary == binary);
         return
         [
-            (UiText.Menu("Identical"), Of(DirectoryEntryKind.Directory, DirectoryDifferenceKind.Equal), Of(DirectoryEntryKind.File, DirectoryDifferenceKind.Equal)),
-            (UiText.Menu("Different"), Of(DirectoryEntryKind.Directory, DirectoryDifferenceKind.Modified, DirectoryDifferenceKind.TypeConflict), Of(DirectoryEntryKind.File, DirectoryDifferenceKind.Modified, DirectoryDifferenceKind.TypeConflict)),
-            (UiText.Menu("Left only"), Of(DirectoryEntryKind.Directory, DirectoryDifferenceKind.LeftOnly), Of(DirectoryEntryKind.File, DirectoryDifferenceKind.LeftOnly)),
-            (UiText.Menu("Middle only"), Of(DirectoryEntryKind.Directory, DirectoryDifferenceKind.MiddleOnly), Of(DirectoryEntryKind.File, DirectoryDifferenceKind.MiddleOnly)),
-            (UiText.Menu("Right only"), Of(DirectoryEntryKind.Directory, DirectoryDifferenceKind.RightOnly), Of(DirectoryEntryKind.File, DirectoryDifferenceKind.RightOnly)),
-            (UiText.Menu("Skipped"), Skipped(DirectoryEntryKind.Directory), Skipped(DirectoryEntryKind.File)),
+            (UiText.Menu("Identical"), Of(DirectoryEntryKind.Directory, null, DirectoryDifferenceKind.Equal), Of(DirectoryEntryKind.File, false, DirectoryDifferenceKind.Equal), Of(DirectoryEntryKind.File, true, DirectoryDifferenceKind.Equal)),
+            (UiText.Menu("Different"), Of(DirectoryEntryKind.Directory, null, DirectoryDifferenceKind.Modified, DirectoryDifferenceKind.TypeConflict), Of(DirectoryEntryKind.File, false, DirectoryDifferenceKind.Modified, DirectoryDifferenceKind.TypeConflict), Of(DirectoryEntryKind.File, true, DirectoryDifferenceKind.Modified, DirectoryDifferenceKind.TypeConflict)),
+            (UiText.Menu("Left only"), Of(DirectoryEntryKind.Directory, null, DirectoryDifferenceKind.LeftOnly), Of(DirectoryEntryKind.File, false, DirectoryDifferenceKind.LeftOnly), Of(DirectoryEntryKind.File, true, DirectoryDifferenceKind.LeftOnly)),
+            (UiText.Menu("Middle only"), Of(DirectoryEntryKind.Directory, null, DirectoryDifferenceKind.MiddleOnly), Of(DirectoryEntryKind.File, false, DirectoryDifferenceKind.MiddleOnly), Of(DirectoryEntryKind.File, true, DirectoryDifferenceKind.MiddleOnly)),
+            (UiText.Menu("Right only"), Of(DirectoryEntryKind.Directory, null, DirectoryDifferenceKind.RightOnly), Of(DirectoryEntryKind.File, false, DirectoryDifferenceKind.RightOnly), Of(DirectoryEntryKind.File, true, DirectoryDifferenceKind.RightOnly)),
+            (UiText.Menu("Skipped"), Skipped(DirectoryEntryKind.Directory, false) + Skipped(DirectoryEntryKind.Directory, true), Skipped(DirectoryEntryKind.File, false), Skipped(DirectoryEntryKind.File, true)),
         ];
     }
 
@@ -30,7 +31,7 @@ public sealed partial class ComparisonPane
     {
         if (_directoryComparison is not { } model) { _status.Text = "フォルダー比較がありません。"; return; }
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
-        var lines = CountFolderStatistics(model).Select(row => row.Label + "  " + UiText.Menu("Folders:") + " " + row.Folders + "  " + UiText.Menu("Files:") + " " + row.Files);
+        var lines = CountFolderStatistics(model).Select(row => row.Label + "  " + UiText.Menu("Folders:") + " " + row.Folders + "  " + UiText.Menu("Files:") + " " + row.Files + "  " + UiText.Menu("Binary:") + " " + row.BinaryFiles);
         var text = new TextBlock { Name = "folder-statistics", Text = string.Join("\n", lines), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var dialog = new Window
         {

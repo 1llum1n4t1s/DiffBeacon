@@ -190,6 +190,7 @@ public sealed partial class MainWindow
             ChromeItem("Show Midd&le Unique Items", "view-show-unique-middle", () => _showUniqueMiddleItems, SetShowUniqueMiddleItems),
             ChromeItem("Show Ri&ght Unique Items", "view-show-unique-right", () => _showUniqueRightItems, SetShowUniqueRightItems),
             ChromeItem("Show S&kipped Items", "view-show-skipped", () => _showSkippedItems, SetShowSkippedItems),
+            ChromeItem("S&how Binary Files", "view-show-binary", () => _showBinaryFiles, SetShowBinaryFiles),
             Labeled("Com&pare Statistics...", null, () => ActivePane.ShowFolderStatisticsAsync()),
             Separator(),
             Labeled("Refresh\tF5", "F5", PaneAction(FrameCommand.Refresh))));
@@ -596,6 +597,7 @@ public sealed partial class MainWindow
     private bool _showUniqueMiddleItems = true;
     private bool _showUniqueRightItems = true;
     private bool _showSkippedItems = true;
+    private bool _showBinaryFiles = true;
     private bool _tabBarOnTitleBar;
     private string _externalEditorCommand = "";
     private string _ocrCommand = "";
@@ -865,7 +867,7 @@ public sealed partial class MainWindow
     // 本家と同じく、表示メニューの設定は変えるたびに保存する。失敗しても表示はそのまま使い、理由を状態欄へ出す。
     private void SaveViewMenuOptions()
     {
-        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _ocrCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems))) return;
+        if (TextViewOptionsStorage.Save(TextViewOptions.ToSettings(_showToolbar, _showStatusBar, _showLocationPane, _showDiffPane, _showTabBar, _showMenuBar, _toolbarIconSize, _darkTheme, _showOutputPane, _tabBarOnTitleBar, _externalEditorCommand, _ocrCommand, _showIdenticalItems, _showDifferentItems, _showUniqueLeftItems, _showUniqueMiddleItems, _showUniqueRightItems, _showSkippedItems, _showBinaryFiles))) return;
         if (_sessions.Count > 0) ActivePane.ShowViewOptionsStatus(TextViewOptionsStorage.Diagnostic + " 表示はこの起動の間だけ変えています。");
     }
 
@@ -882,6 +884,7 @@ public sealed partial class MainWindow
     internal bool ShowUniqueMiddleItems => _showUniqueMiddleItems;
     internal bool ShowUniqueRightItems => _showUniqueRightItems;
     internal bool ShowSkippedItems => _showSkippedItems;
+    internal bool ShowBinaryFiles => _showBinaryFiles;
 
     /// <summary>同一項目を一覧に出す。本家の Show Identical Items。</summary>
     private void SetShowIdenticalItems(bool value) => SetFolderRowFilter(ref _showIdenticalItems, value);
@@ -895,6 +898,8 @@ public sealed partial class MainWindow
     private void SetShowUniqueRightItems(bool value) => SetFolderRowFilter(ref _showUniqueRightItems, value);
     /// <summary>スキップされた項目を一覧に出す。</summary>
     private void SetShowSkippedItems(bool value) => SetFolderRowFilter(ref _showSkippedItems, value);
+    /// <summary>バイナリファイルを一覧に出す。</summary>
+    private void SetShowBinaryFiles(bool value) => SetFolderRowFilter(ref _showBinaryFiles, value);
 
     /// <summary>フォルダー一覧の表示切替を記憶し、開いている一覧を作り直して保存する。</summary>
     private void SetFolderRowFilter(ref bool field, bool value)

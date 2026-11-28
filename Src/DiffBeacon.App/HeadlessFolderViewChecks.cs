@@ -36,6 +36,8 @@ internal static class HeadlessFolderViewChecks
         Directory.CreateDirectory(Path.Combine(left, "sub")); Directory.CreateDirectory(Path.Combine(right, "sub"));
         Directory.CreateDirectory(Path.Combine(left, "left-dir"));
         Write(left, "same.txt", "same\n"); Write(right, "same.txt", "same\n");
+        File.WriteAllBytes(Path.Combine(left, "nul.bin"), [0, 1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(right, "nul.bin"), [0, 1, 2, 3]);
         Write(left, "diff.txt", "left\n"); Write(right, "diff.txt", "right side\n");
         Write(left, "left-only.txt", "left only\n"); Write(right, "right-only.bin", "right only\n");
         Write(left, "sub/inner.txt", "inner left\n"); Write(right, "sub/inner.txt", "inner right\n");
@@ -62,7 +64,11 @@ internal static class HeadlessFolderViewChecks
         pump(pane.ShowFolderStatisticsAsync());
         pane.FolderStatisticsShown = null;
         check("folder statistics count identical and left-only files", statistics is not null && statistics.Contains("同一", StringComparison.Ordinal) && statistics.Contains("ファイル: 1", StringComparison.Ordinal)
-            && statistics.Contains("左側のみ", StringComparison.Ordinal), statistics ?? "");
+            && statistics.Contains("バイナリ: 1", StringComparison.Ordinal) && statistics.Contains("左側のみ", StringComparison.Ordinal), statistics ?? "");
+        ClickMenu(window, "view-show-binary");
+        var hiddenBinary = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
+        check("folder view hides binary files", !hiddenBinary.Contains("nul.bin") && hiddenBinary.Contains("same.txt") && !window.ShowBinaryFiles, string.Join("|", hiddenBinary));
+        ClickMenu(window, "view-show-binary");
         ClickMenu(window, "view-show-identical");
         var hiddenIdentical = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
         check("folder view hides identical items", !hiddenIdentical.Contains("same.txt") && hiddenIdentical.Contains("diff.txt") && !window.ShowIdenticalItems,
