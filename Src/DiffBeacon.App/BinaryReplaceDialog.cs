@@ -90,8 +90,11 @@ internal sealed class BinaryReplaceDialog : Window
     private async Task ExecuteAsync(BinaryReplaceAction action)
     {
         _busy = true; RefreshState(); Status.Text = "処理中… 閉じる／取消で中断できます。";
+        // 置換が呼び出し元へ戻る前に終わっても、同じ操作中の再クリックを別の置換にしない。
+        await Task.Yield();
         try
         {
+            if (_closed) return;
             var request = new BinaryReplaceRequest(FindText.Text ?? "", ReplacementText.Text ?? "", MatchCase.IsChecked == true,
                 AsText.IsChecked == true, BigEndian.IsChecked == true, SavedPattern.IsChecked == true);
             var result = await _execute(request, action, _lifetime.Token);

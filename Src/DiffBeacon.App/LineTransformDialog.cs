@@ -123,7 +123,7 @@ internal sealed class LineTransformDialog : Window
             if (update) _rules[index] = rule; else _rules.Add(rule);
             Refresh(update ? index : _rules.Count - 1);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException or ArithmeticException or IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException or ArithmeticException or IOException or InvalidDataException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
             Error.Text = exception.Message;
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>

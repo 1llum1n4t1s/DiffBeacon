@@ -5,10 +5,14 @@ namespace DiffBeacon.App;
 internal static class LineTransformTimestampEnvironments
 {
     // 時計拡張を提供し、各式の解析開始時にOS環境を遅延初期化する。
+    // Linux には WinMerge の日時環境が無い。日時を使わない式まで拒否しないため、環境自体を渡さない。
     internal static ILineTransformTimestampEnvironment? ForRules(IReadOnlyList<LineTransformRule> rules)
-        => rules.Count == 0 ? null : new DeferredEnvironment();
+        => rules.Count == 0 || !HasNativeTimestampEnvironment ? null : new DeferredEnvironment();
 
-    internal static ILineTransformTimestampEnvironment ForFolderFilters() => new DeferredEnvironment();
+    internal static ILineTransformTimestampEnvironment? ForFolderFilters()
+        => HasNativeTimestampEnvironment ? new DeferredEnvironment() : null;
+
+    private static bool HasNativeTimestampEnvironment => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS();
 
     private sealed class DeferredEnvironment : ILineTransformTimestampClockEnvironment
     {
