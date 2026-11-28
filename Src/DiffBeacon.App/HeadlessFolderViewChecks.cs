@@ -94,6 +94,10 @@ internal static class HeadlessFolderViewChecks
         var titles = pane.FolderColumnTitles;
         check("folder view two-way columns follow WinMerge default order",
             titles.SequenceEqual(["名前", "フォルダー", "比較結果", "左更新日時", "右更新日時", "拡張子"]), string.Join("|", titles));
+        check("folder column drag moves a header", pane.MoveFolderColumn(0, 1)
+            && pane.FolderColumnTitles[0] == "フォルダー" && pane.FolderColumnTitles[1] == "名前", string.Join("|", pane.FolderColumnTitles));
+        pane.ResetFolderColumnsForTest();
+        Dispatcher.UIThread.RunJobs();
         var roots = pane.FolderRootPathTexts;
         check("folder view root bars show compared folders", roots.Count == 2 && SamePath(roots[0], left) && SamePath(roots[1], right), string.Join("|", roots));
 
