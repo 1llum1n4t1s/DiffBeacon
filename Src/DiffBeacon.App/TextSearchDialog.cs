@@ -35,32 +35,32 @@ internal sealed class TextSearchDialog : Window
     internal bool ReplaceMode { get; }
     internal ComboBox FindText { get; } = new() { Name = "TextSearchFindText", IsEditable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
     internal ComboBox ReplaceText { get; } = new() { Name = "TextSearchReplaceText", IsEditable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal CheckBox WholeWord { get; } = new() { Content = "単語単位で探す(_W)", Name = "TextSearchWholeWord" };
-    internal CheckBox MatchCase { get; } = new() { Content = "大文字と小文字を区別する(_C)", Name = "TextSearchMatchCase" };
-    internal CheckBox Regex { get; } = new() { Content = "正規表現(_E)", Name = "TextSearchRegex" };
+    internal CheckBox WholeWord { get; } = new() { Content = UiText.Menu("Match &whole word only"), Name = "TextSearchWholeWord" };
+    internal CheckBox MatchCase { get; } = new() { Content = UiText.Menu("Match &case"), Name = "TextSearchMatchCase" };
+    internal CheckBox Regex { get; } = new() { Content = UiText.Menu("Regular &expression"), Name = "TextSearchRegex" };
     internal CheckBox NoWrap { get; }
-    internal CheckBox NoClose { get; } = new() { Content = "このダイアログ ボックスを閉じない(_D)", Name = "TextSearchNoClose" };
-    internal RadioButton ScopeSelection { get; } = new() { Content = "選択範囲(_S)", GroupName = "TextSearchScope", Name = "TextSearchScopeSelection" };
-    internal RadioButton ScopeWholeFile { get; } = new() { Content = "ファイル全体(_O)", GroupName = "TextSearchScope", Name = "TextSearchScopeWholeFile" };
-    internal Button FindNextButton { get; } = new() { Content = "次を検索(_F)", Name = "TextSearchFindNext", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal CheckBox NoClose { get; } = new() { Content = UiText.Menu("&Don't close this dialog"), Name = "TextSearchNoClose" };
+    internal RadioButton ScopeSelection { get; } = new() { Content = UiText.Menu("&Selection"), GroupName = "TextSearchScope", Name = "TextSearchScopeSelection" };
+    internal RadioButton ScopeWholeFile { get; } = new() { Content = UiText.Menu("Wh&ole file"), GroupName = "TextSearchScope", Name = "TextSearchScopeWholeFile" };
+    internal Button FindNextButton { get; } = new() { Content = UiText.Menu("&Find Next"), Name = "TextSearchFindNext", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
     internal Button FindPreviousButton { get; }
-    internal Button ReplaceButton { get; } = new() { Content = "置換して次に(_R)", Name = "TextSearchReplace", HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button ReplaceAllButton { get; } = new() { Content = "すべて置換(_A)", Name = "TextSearchReplaceAll", HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button CancelButton { get; } = new() { Content = "キャンセル", Name = "TextSearchCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button ReplaceButton { get; } = new() { Content = UiText.Menu("&Replace"), Name = "TextSearchReplace", HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button ReplaceAllButton { get; } = new() { Content = UiText.Menu("Replace &All"), Name = "TextSearchReplaceAll", HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "TextSearchCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
 
     internal TextSearchDialog(bool replace, TextSearchSettings initial, string? seed, IReadOnlyList<string> findHistory, IReadOnlyList<string> replaceHistory,
         string replacement, bool selectionAvailable, bool selectionScope, Func<TextSearchRequest, bool> execute)
     {
         ReplaceMode = replace; _execute = execute;
-        Title = replace ? "置換" : "検索";
+        Title = UiText.Phrase(replace ? "Replace" : "Find");
         Width = 560; SizeToContent = SizeToContent.Height; CanResize = false; ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         NoWrap = new CheckBox
         {
             // 本家は二つのダイアログで文言が違う（検索は IDC_FINDDLG_DONTWRAP、置換は IDC_EDIT_SCOPE_DONT_WRAP）。
-            Content = replace ? "ファイルの終端で折り返さない(_D)" : "最後まで検索した後ループしない(_O)", Name = "TextSearchNoWrap",
+            Content = replace ? UiText.Menu("&Don't wrap at end of file") : UiText.Menu("D&on't wrap end of file"), Name = "TextSearchNoWrap",
         };
-        FindPreviousButton = new Button { Content = replace ? "前を検索(_V)" : "前を検索(_P)", Name = "TextSearchFindPrevious", HorizontalAlignment = HorizontalAlignment.Stretch };
+        FindPreviousButton = new Button { Content = replace ? UiText.Menu("Find Pre&v") : UiText.Menu("Find &Prev"), Name = "TextSearchFindPrevious", HorizontalAlignment = HorizontalAlignment.Stretch };
         FindText.ItemsSource = findHistory.ToArray(); ReplaceText.ItemsSource = replaceHistory.ToArray();
         FindText.Text = seed ?? initial.Pattern; ReplaceText.Text = replacement;
         MatchCase.IsChecked = initial.MatchCase; WholeWord.IsChecked = initial.WholeWord && !initial.Regex; Regex.IsChecked = initial.Regex;
@@ -69,8 +69,8 @@ internal sealed class TextSearchDialog : Window
         ScopeSelection.IsChecked = selectionAvailable && selectionScope; ScopeWholeFile.IsChecked = !(selectionAvailable && selectionScope);
 
         var fields = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions(replace ? "Auto,Auto" : "Auto"), RowSpacing = 6, ColumnSpacing = 8 };
-        AddField(fields, 0, "検索する文字列(_N):", FindText);
-        if (replace) AddField(fields, 1, "置換後の文字列(_P):", ReplaceText);
+        AddField(fields, 0, UiText.Menu("Fi&nd what:"), FindText);
+        if (replace) AddField(fields, 1, UiText.Menu("Re&place with:"), ReplaceText);
         var checks = new StackPanel { Spacing = 2 };
         checks.Children.Add(WholeWord); checks.Children.Add(MatchCase); checks.Children.Add(Regex); checks.Children.Add(NoWrap);
         if (!replace) checks.Children.Add(NoClose);

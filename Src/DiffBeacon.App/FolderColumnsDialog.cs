@@ -29,12 +29,12 @@ internal sealed class FolderColumnsDialog : Window
     private readonly FolderColumnInfo[] _catalog;
     private readonly FolderColumn[] _defaults;
     private readonly StackPanel _list = new() { Name = "FolderColumnsList" };
-    private readonly Button _up = new() { Content = "上へ(_U)", Name = "FolderColumnsUp", HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly Button _down = new() { Content = "下へ(_D)", Name = "FolderColumnsDown", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button _up = new() { Content = UiText.Menu("Move &Up"), Name = "FolderColumnsUp", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button _down = new() { Content = UiText.Menu("Move &Down"), Name = "FolderColumnsDown", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly TextBlock _description = new() { Name = "FolderColumnsDescription", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(6) };
-    private readonly Button _defaultsButton = new() { Content = "デフォルト", Name = "FolderColumnsDefaults", MinWidth = 90 };
-    private readonly Button _ok = new() { Content = "OK", Name = "FolderColumnsOk", MinWidth = 70, IsDefault = true };
-    private readonly Button _cancel = new() { Content = "キャンセル", Name = "FolderColumnsCancel", MinWidth = 70, IsCancel = true };
+    private readonly Button _defaultsButton = new() { Content = UiText.Phrase("Defaults"), Name = "FolderColumnsDefaults", MinWidth = 90 };
+    private readonly Button _ok = new() { Content = UiText.Phrase("OK"), Name = "FolderColumnsOk", MinWidth = 70, IsDefault = true };
+    private readonly Button _cancel = new() { Content = UiText.Phrase("Cancel"), Name = "FolderColumnsCancel", MinWidth = 70, IsCancel = true };
     private readonly Dictionary<FolderColumn, Row> _rows = [];
     private readonly List<FolderColumn> _order = [];
     private int _selected = -1;
@@ -43,7 +43,7 @@ internal sealed class FolderColumnsDialog : Window
     internal FolderColumnsDialog(FolderColumnInfo[] catalog, IReadOnlyList<FolderColumn> visible, FolderColumn[] defaults)
     {
         _catalog = catalog; _defaults = defaults;
-        Title = "列の表示"; Width = 560; SizeToContent = SizeToContent.Height; CanResize = false;
+        Title = UiText.Phrase("Display Columns"); Width = 560; SizeToContent = SizeToContent.Height; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         foreach (var info in catalog) _rows[info.Column] = CreateRow(info);
         Load(visible.ToHashSet(), visible);
