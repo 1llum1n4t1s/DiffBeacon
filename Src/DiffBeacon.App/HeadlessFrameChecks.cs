@@ -218,6 +218,34 @@ internal static class HeadlessFrameChecks
         pane.FocusDiffEditorRealLine(0, 1); Dispatcher.UIThread.RunJobs();
         pump(pane.ExecuteFrameCommandAsync(FrameCommand.GoToMovedLine));
         check("frame go to moved line jumps to the peer", pane.DiffEditorCaretLineText(2) == "alpha", pane.DiffEditorCaretLineText(2));
+        var twoWayLeftColors = pane.DiffEditorSideLineColors(0); var twoWayRightColors = pane.DiffEditorSideLineColors(2);
+        var plainMovedLabel = UiText.Menu("Go to Moved Line\tCtrl+Shift+G");
+        var twoWayMenu = pane.MovedLineMenuState(0);
+        check("frame two-way moved line menu uses the plain label on the left", twoWayMenu is { Visible: true, Enabled: true } && twoWayMenu.Value.Header == plainMovedLabel, twoWayMenu?.Header ?? "null");
+
+        // 三者: 移動行は左右の二者差分だけが持つ。中央は塗らず、跳ばず、項目も出さない。左から跳ぶと右の対応行へ行く。
+        var moveMiddle = Path.Join(output, "moved-middle.txt");
+        File.WriteAllText(moveMiddle, "anchor\nalpha\nbeta\nz1\nz2\nz3\ntail\n", new UTF8Encoding(false));
+        pane.BasePath.Text = moveMiddle;
+        pump(pane.ComparePathsAsync());
+        var threeLeftColors = pane.DiffEditorSideLineColors(0); var threeMiddleColors = pane.DiffEditorSideLineColors(1); var threeRightColors = pane.DiffEditorSideLineColors(2);
+        check("frame three-way moved color is on the compared sides only", threeLeftColors.Contains(orange) && !threeMiddleColors.Contains(orange)
+            && Describe(threeLeftColors) == Describe(twoWayLeftColors) && Describe(threeRightColors) == Describe(twoWayRightColors),
+            $"two-way left={Describe(twoWayLeftColors)} right={Describe(twoWayRightColors)} three-way left={Describe(threeLeftColors)} middle={Describe(threeMiddleColors)} right={Describe(threeRightColors)}");
+        pane.FocusDiffEditorRealLine(0, 1); Dispatcher.UIThread.RunJobs();
+        var leftMenu = pane.MovedLineMenuState(0); var middleMenu = pane.MovedLineMenuState(1);
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.GoToMovedLine));
+        var threeJump = pane.DiffEditorCaretLineText(2);
+        check("frame three-way go to moved line jumps from the left to the right", threeJump == "alpha", threeJump);
+        check("frame three-way moved line menu is on left and right only with the plain label",
+            leftMenu is { Visible: true, Enabled: true } && leftMenu.Value.Header == plainMovedLabel
+            && middleMenu is { Visible: false }, $"left={leftMenu?.Header}/{leftMenu?.Visible} middle={middleMenu?.Visible}");
+        pane.FocusDiffEditorRealLine(1, 1); Dispatcher.UIThread.RunJobs();
+        var middleBefore = pane.DiffEditorCaretLineText(2);
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.GoToMovedLine));
+        check("frame three-way go to moved line does nothing from the middle", pane.DiffEditorCaretLineText(2) == middleBefore && pane.MovedLineMenuState(1) is { Enabled: false }, pane.DiffEditorCaretLineText(2));
+        pane.BasePath.Text = "";
+        pump(pane.ComparePathsAsync());
         File.WriteAllText(moveLeft, "a\nx\na\n", new UTF8Encoding(false));
         File.WriteAllText(moveRight, "a\na\ny\n", new UTF8Encoding(false));
         pump(pane.ComparePathsAsync());

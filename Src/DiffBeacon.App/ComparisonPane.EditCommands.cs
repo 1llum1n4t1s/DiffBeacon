@@ -259,10 +259,9 @@ public sealed partial class ComparisonPane
         if (displays.Count == 0) return "";
         var builder = new StringBuilder();
         var lastDisplay = displays[^1];
-        foreach (var display in displays)
+        foreach (var display in displays.Where(display => display < numbers.Length && numbers[display] is int number && number >= 1 && number <= lines.Count))
         {
-            if (display >= numbers.Length || numbers[display] is not int number || number < 1 || number > lines.Count) continue;
-            var line = lines[number - 1];
+            var line = lines[numbers[display]!.Value - 1];
             builder.Append(line.Content);
             if (display != lastDisplay) builder.Append(line.Ending);
         }
@@ -430,8 +429,7 @@ public sealed partial class ComparisonPane
                 new Separator(),
                 Command("&Go to...\tCtrl+G", "Ctrl+G", FrameCommand.GoTo),
                 Command("Go to &Definition\tF12", "F12", FrameCommand.GoToDefinition),
-                MovedLineItem(side, false),
-                MovedLineItem(side, true),
+                MovedLineItem(side),
                 MenuPopupOpen(),
             },
         };
@@ -440,49 +438,64 @@ public sealed partial class ComparisonPane
         side.View.ContextMenu = menu;
         UpdateSelectedDiffCopyMenu();
 
-        MenuItem MovedLineItem(DiffEditorSide owner, bool middleToRight)
+        MenuItem MovedLineItem(DiffEditorSide owner)
         {
-            var msgid = middleToRight ? "Go to Moved Line Between Middle and Right\tCtrl+Alt+G" : "Go to Moved Line\tCtrl+Shift+G";
-            var item = Command(msgid, middleToRight ? null : "Ctrl+Shift+G", middleToRight ? FrameCommand.GoToMovedLineRight : FrameCommand.GoToMovedLine);
-            item.Name = middleToRight ? "moved-line-right" : "moved-line-left";
-            item.IsVisible = !middleToRight && owner.SourceSide != 1;
+            var item = Command("Go to Moved Line\tCtrl+Shift+G", "Ctrl+Shift+G", FrameCommand.GoToMovedLine);
+            item.Name = "moved-line-left";
+            item.IsVisible = IsMovedLinePair(owner.SourceSide);
             return item;
         }
     }
 
-    /// <summary>二者では「移動行に移動」だけを出し、キャレットが移動行のときだけ有効にする。</summary>
+    /// <summary>比較している二側（PairLeft・PairRight）のどちらかか。移動行の検出と跳び先はこの二側だけ。</summary>
+    private bool IsMovedLinePair(int side) => side == _diffDisplay.PairLeft || side == _diffDisplay.PairRight;
+
+    /// <summary>
+    /// 移動行に移動する項目を、比較している二側のペインだけに出す。名前は実際の組に合わせる
+    /// （二者・三者の左右は「移動行に移動」、左と中央、中央と右）。キャレットが移動行のときだけ有効にする。
+    /// </summary>
     private void UpdateMovedLineMenu(ContextMenu menu, int side)
     {
-        var three = _diffDisplay.ThreeWay;
-        foreach (var item in menu.Items.OfType<MenuItem>())
+        foreach (var item in menu.Items.OfType<MenuItem>().Where(item => item.Name == "moved-line-left"))
         {
-            if (item.Name == "moved-line-left")
+            item.IsVisible = IsMovedLinePair(side);
+            var msgid = (_diffDisplay.PairLeft, _diffDisplay.PairRight) switch
             {
-                item.IsVisible = three ? side != 2 : side != 1;
-                item.Header = UiText.Menu(three ? "Go to Moved Line Between Left and Middle\tCtrl+Shift+G" : "Go to Moved Line\tCtrl+Shift+G");
-                item.IsEnabled = MovedPeer(side, false) is not null;
-            }
-            else if (item.Name == "moved-line-right")
-            {
-                item.IsVisible = three && side != 0;
-                item.IsEnabled = MovedPeer(side, true) is not null;
-            }
+                (0, 1) => "Go to Moved Line Between Left and Middle\tCtrl+Shift+G",
+                (1, 2) => "Go to Moved Line Between Middle and Right\tCtrl+Alt+G",
+                _ => "Go to Moved Line\tCtrl+Shift+G",
+            };
+            // 項目の操作は常に Ctrl+Shift+G。中央と右の項目はカタログのキー表記だけを合わせる。
+            item.Header = UiText.Menu(msgid).Replace("Ctrl+Alt+G", "Ctrl+Shift+G", StringComparison.Ordinal);
+            item.IsEnabled = MovedTarget(side) is not null;
         }
     }
 
-    /// <summary>キャレットの行の移動先。検出していない、または移動行でなければ null。</summary>
-    private int? MovedPeer(int side, bool middleToRight)
+    /// <summary>headless検証用: その側の右クリックメニューの移動行項目の表示・有効・見出し。</summary>
+    internal (bool Visible, bool Enabled, string Header)? MovedLineMenuState(int side)
+    {
+        if (_diffViews[side].View.ContextMenu is not { } menu) return null;
+        UpdateMovedLineMenu(menu, side);
+        var item = menu.Items.OfType<MenuItem>().Single(entry => entry.Name == "moved-line-left");
+        return (item.IsVisible, item.IsEnabled, item.Header as string ?? "");
+    }
+
+    /// <summary>
+    /// キャレットの行の移動先（側と行番号）。比較している二側の行だけを見る。PairLeft の行は PairRight へ、
+    /// PairRight の行は PairLeft へ。検出していない、移動行でない、二側以外のペインなら null。
+    /// </summary>
+    private (int Side, int Line)? MovedTarget(int side)
     {
         if ((_owner as MainWindow)?.DetectMovedBlocks != true || CurrentDiff is not { } diff) return null;
-        if (side < 0 || side >= _diffViews.Length) return null;
+        if (side < 0 || side >= _diffViews.Length || !IsMovedLinePair(side)) return null;
         var line = _diffViews[side].LineNumberOfDisplay(_diffViews[side].View.TextArea.Caret.Line);
         if (line is not int current) return null;
+        var fromLeft = side == _diffDisplay.PairLeft;
         foreach (var row in diff.Rows)
         {
-            if (!middleToRight && side == _diffDisplay.PairLeft && row.LeftLineNumber == current) return row.MovedLeftPeer;
-            if (!middleToRight && side == _diffDisplay.PairRight && row.RightLineNumber == current) return row.MovedRightPeer;
-            if (middleToRight && side == 1 && row.RightLineNumber == current) return row.MovedRightPeer;
-            if (middleToRight && side == 2 && row.LeftLineNumber == current) return row.MovedLeftPeer;
+            if (fromLeft ? row.LeftLineNumber != current : row.RightLineNumber != current) continue;
+            var peer = fromLeft ? row.MovedLeftPeer : row.MovedRightPeer;
+            return peer is int target ? (fromLeft ? _diffDisplay.PairRight : _diffDisplay.PairLeft, target) : null;
         }
         return null;
     }

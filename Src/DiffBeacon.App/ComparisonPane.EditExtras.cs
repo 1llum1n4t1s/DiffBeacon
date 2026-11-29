@@ -87,9 +87,8 @@ internal sealed class TextMarkerColorizer : DocumentColorizingTransformer
         if (markerIndex >= _patterns.Length || _patterns[markerIndex] is not { } pattern) return;
         try
         {
-            foreach (Match match in pattern.Matches(text))
+            foreach (var match in pattern.Matches(text).Where(match => match.Length > 0))
             {
-                if (match.Length == 0) continue;
                 ChangeLinePart(line.Offset + match.Index, line.Offset + match.Index + match.Length, element => element.BackgroundBrush = color);
             }
         }
@@ -430,7 +429,7 @@ public sealed partial class ComparisonPane
         if (command.Length == 0)
         {
             if (!OperatingSystem.IsWindows()) { _status.Text = "外部エディターは設定されていません。"; return; }
-            command = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe");
+            command = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe");
         }
         var expanded = ExpandEditorCommand(command, path, line);
         (_owner as MainWindow)?.AppendOutput(expanded);
@@ -476,30 +475,14 @@ public sealed partial class ComparisonPane
     /// <summary>定義へ移動する記号索引は無い。</summary>
     internal void GoToDefinition() => _status.Text = "定義へ移動する言語サービスはありません。";
 
-    /// <summary>本家の移動行へ移動。二者では左右、三者の右側の項目は中央と右。</summary>
+    /// <summary>
+    /// 移動行へ移動。比較している二側（二者、三者の組）の間だけで、跳び先は組のもう一方。
+    /// 中央と右の別項目は無い（組を (1,2) にした場合も Ctrl+Shift+G）ため、middleToRight が真の呼出し（Ctrl+Alt+G）は何もしない。
+    /// </summary>
     internal void GoToMovedLine(bool middleToRight)
     {
-        if ((_owner as MainWindow)?.DetectMovedBlocks != true || CurrentDiff is not { } diff) return;
-        var side = ActiveDiffSide;
-        if (middleToRight)
-        {
-            if (!_diffDisplay.ThreeWay || side == 0) return;
-        }
-        else if (side == 2 && _diffDisplay.ThreeWay) return;
-        var view = _diffViews[side];
-        var line = view.LineNumberOfDisplay(view.View.TextArea.Caret.Line);
-        if (line is not int current) return;
-        int? peer = null;
-        var peerSide = middleToRight ? side == 1 ? 2 : 1 : side == 0 ? _diffDisplay.PairRight : _diffDisplay.PairLeft;
-        foreach (var row in diff.Rows)
-        {
-            if (!middleToRight && side == _diffDisplay.PairLeft && row.LeftLineNumber == current) peer = row.MovedLeftPeer;
-            else if (!middleToRight && side == _diffDisplay.PairRight && row.RightLineNumber == current) peer = row.MovedRightPeer;
-            else if (middleToRight && side == 1 && row.RightLineNumber == current) peer = row.MovedRightPeer;
-            else if (middleToRight && side == 2 && row.LeftLineNumber == current) peer = row.MovedLeftPeer;
-            if (peer is not null) break;
-        }
-        if (peer is int target) FocusDiffEditorRealLine(peerSide, target - 1);
+        if (middleToRight) return;
+        if (MovedTarget(ActiveDiffSide) is { } target) FocusDiffEditorRealLine(target.Side, target.Line - 1);
     }
 
     /// <summary>比較した実在ファイルを、外枠の最近使った一覧へ足す。</summary>
@@ -630,14 +613,14 @@ public sealed partial class ComparisonPane
         if (HasUnsavedChanges && !await Dialogs.ConfirmAsync(_owner, "未保存の変更", "編集内容を破棄してファイルを開き直しますか？")) return;
         DiscardChanges();
         DeleteConflictTemps();
-        var folder = Path.Combine(Path.GetTempPath(), "DiffBeacon-conflict-" + Guid.NewGuid().ToString("N"));
+        var folder = Path.Join(Path.GetTempPath(), "DiffBeacon-conflict-" + Guid.NewGuid().ToString("N"));
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(folder);
         else Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         _conflictTempDirectories.Add(folder);
         var extension = Path.GetExtension(full);
-        var theirsPath = Path.Combine(folder, "confv_" + Guid.NewGuid().ToString("N") + extension);
-        var minePath = Path.Combine(folder, "confw_" + Guid.NewGuid().ToString("N") + extension);
-        var basePath = Path.Combine(folder, "confb_" + Guid.NewGuid().ToString("N") + extension);
+        var theirsPath = Path.Join(folder, "confv_" + Guid.NewGuid().ToString("N") + extension);
+        var minePath = Path.Join(folder, "confw_" + Guid.NewGuid().ToString("N") + extension);
+        var basePath = Path.Join(folder, "confb_" + Guid.NewGuid().ToString("N") + extension);
         try
         {
             _conflictTemps.Add(theirsPath);

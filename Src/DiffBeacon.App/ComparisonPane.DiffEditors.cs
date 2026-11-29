@@ -565,6 +565,7 @@ public sealed partial class ComparisonPane
         var source = _diffDisplay.TwoWayRowOf(row);
         if (source < 0 || source >= diff.Rows.Count) return null;
         var diffRow = diff.Rows[source];
+        if (side.SourceSide != _diffDisplay.PairLeft && side.SourceSide != _diffDisplay.PairRight) return null;
         var onLeft = side.SourceSide == _diffDisplay.PairLeft;
         var realPeer = onLeft ? diffRow.MovedLeftPeer : diffRow.MovedRightPeer;
         var otherPeer = onLeft ? diffRow.MovedRightPeer : diffRow.MovedLeftPeer;
@@ -598,6 +599,18 @@ public sealed partial class ComparisonPane
             for (var number = 1; number <= side.View.Document.LineCount; number++)
                 if (BrushForLine(side, number, ghosts, selected) is ISolidColorBrush brush) colors.Add(brush.Color);
         }
+        return colors.ToArray();
+    }
+
+    /// <summary>headless検証用: その側のエディターの全行に塗っている背景色（重複なし）。</summary>
+    internal IReadOnlyList<Color> DiffEditorSideLineColors(int side)
+    {
+        var colors = new HashSet<Color>();
+        var selected = SelectedDisplayRange();
+        var view = _diffViews[side];
+        var ghosts = view.GhostLineNumbers();
+        for (var number = 1; number <= view.View.Document.LineCount; number++)
+            if (BrushForLine(view, number, ghosts, selected) is ISolidColorBrush brush) colors.Add(brush.Color);
         return colors.ToArray();
     }
 

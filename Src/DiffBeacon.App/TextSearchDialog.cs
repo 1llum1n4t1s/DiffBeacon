@@ -35,6 +35,8 @@ internal sealed class TextSearchDialog : Window
     internal bool ReplaceMode { get; }
     internal ComboBox FindText { get; } = new() { Name = "TextSearchFindText", IsEditable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
     internal ComboBox ReplaceText { get; } = new() { Name = "TextSearchReplaceText", IsEditable = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    /// <summary>置換の範囲枠の見出し（カタログの「Replace in」）。</summary>
+    internal TextBlock ScopeTitle { get; } = new() { Text = UiText.Phrase("Replace in"), Name = "TextSearchScopeTitle" };
     internal CheckBox WholeWord { get; } = new() { Content = UiText.Menu("Match &whole word only"), Name = "TextSearchWholeWord" };
     internal CheckBox MatchCase { get; } = new() { Content = UiText.Menu("Match &case"), Name = "TextSearchMatchCase" };
     internal CheckBox Regex { get; } = new() { Content = UiText.Menu("Regular &expression"), Name = "TextSearchRegex" };
@@ -81,7 +83,7 @@ internal sealed class TextSearchDialog : Window
             var scope = new StackPanel { Spacing = 2, Margin = new Thickness(6) };
             scope.Children.Add(ScopeSelection); scope.Children.Add(ScopeWholeFile);
             // 本家のグループボックス「範囲」に当たる枠。
-            var frame = new Border { BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1), Padding = new Thickness(4), Child = new StackPanel { Children = { new TextBlock { Text = "範囲" }, scope } } };
+            var frame = new Border { BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1), Padding = new Thickness(4), Child = new StackPanel { Children = { ScopeTitle, scope } } };
             Grid.SetColumn(frame, 1); options.Children.Add(frame);
         }
         var left = new StackPanel(); left.Children.Add(fields); left.Children.Add(options);
