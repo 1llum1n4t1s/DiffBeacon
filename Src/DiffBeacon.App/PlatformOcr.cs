@@ -54,7 +54,12 @@ internal static class PlatformOcr
         }
         catch (OperationCanceledException)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+            {
+                // 終了済み・子孫を止められない場合も、呼び出し元へはキャンセルとして返す。
+                System.Diagnostics.Debug.WriteLine(e.Message);
+            }
             throw;
         }
     }

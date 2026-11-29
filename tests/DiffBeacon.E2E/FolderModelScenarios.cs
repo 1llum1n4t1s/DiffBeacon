@@ -151,9 +151,11 @@ internal static class FolderModelScenarios
     }
 
     /// <summary>開いたまま持つストリームの一覧。破棄するとすべて閉じる（二度破棄しても安全）。</summary>
-    private sealed class HeldStreams : List<FileStream>, IDisposable
+    private sealed class HeldStreams : IDisposable
     {
-        public void Dispose() { foreach (var stream in this) stream.Dispose(); }
+        private readonly List<FileStream> _streams = [];
+        public void Add(FileStream stream) => _streams.Add(stream);
+        public void Dispose() { foreach (var stream in _streams) stream.Dispose(); }
     }
 
     private static string Within(string root, string relative)
