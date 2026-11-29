@@ -102,6 +102,8 @@ public sealed record DirectorySideSnapshot(string Path, DirectoryEntryKind Kind,
     /// <summary>バージョン情報の文字列。キーは CompanyName など。無ければ空。</summary>
     public IReadOnlyDictionary<string, string> VersionStrings { get; init; } = EmptyVersionStrings;
     internal static readonly IReadOnlyDictionary<string, string> EmptyVersionStrings = new Dictionary<string, string>();
+    /// <summary>走査時に読んだ先頭 8 KiB がバイナリか。読めなかったときは null（バイナリ扱いにしない）。</summary>
+    public bool? SampleIsBinary { get; init; }
 }
 public sealed record DirectoryComparisonOptions
 {
@@ -112,6 +114,10 @@ public sealed record DirectoryComparisonOptions
     public FileFilter? FileFilter { get; init; }
     public IFileFilterPropertyService? PropertyService { get; init; }
     public bool ShowFiltered { get; init; }
+    /// <summary>
+    /// 内容比較で差異数を数えるために差異のあるファイルを読み直すか。false なら数えず「*」（-9）にする。
+    /// </summary>
+    public bool CountDifferences { get; init; } = true;
     public int MaximumEntries { get; init; } = 100_000;
     public int MaximumDepth { get; init; } = 256;
     public long MaximumContentBytes { get; init; } = 768L * 1024 * 1024;
@@ -234,7 +240,7 @@ public static partial class DirectoryComparer
                     errorMessage = error.Message;
                 }
             }
-            if (fileResult is null && kind == DirectoryEntryKind.File && l is not null && r is not null
+            if (fileResult is null && options.CountDifferences && kind == DirectoryEntryKind.File && l is not null && r is not null
                 && status == DirectoryDifferenceKind.Modified && options.Mode == DirectoryComparisonMode.Content)
             {
                 try
@@ -248,8 +254,7 @@ public static partial class DirectoryComparer
                     // 件数だけ数えられないときは簡易比較の印にする。比較結果そのものは変えない。
                 }
             }
-            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && errorMessage is null
-                && await AnySideBinaryAsync([l, r], cancellationToken).ConfigureAwait(false));
+            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && errorMessage is null && AnySideBinary(l, r));
             var (differences, ignored) = DifferenceCounts(kind, l, r, status, options.Mode, fileResult);
             results.Add(new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, errorMessage)
                 { LeftState = l, RightState = r, IsBinary = binary, DifferenceCount = differences, IgnoredDifferenceCount = ignored });
@@ -299,9 +304,11 @@ public static partial class DirectoryComparer
             var buffer = new byte[length];
             if (length > 0) stream.ReadExactly(buffer);
             var binary = BinaryDiffer.IsProbablyBinary(buffer);
+            var sampleBinary = BinaryDiffer.IsProbablyBinary(buffer.AsSpan(0, Math.Min(length, 8192)));
             var version = ReadVersion(stream, buffer);
             return snapshot with
             {
+                SampleIsBinary = sampleBinary,
                 TextEncoding = DetectEncoding(buffer, binary),
                 Eol = DetectEol(buffer, binary),
                 FileVersion = version.Version,
@@ -329,14 +336,27 @@ public static partial class DirectoryComparer
     {
         if (binary) return bytes.Length == 0 ? "" : "Binary";
         var crlf = 0; var cr = 0; var lf = 0;
-        for (var i = 0; i < bytes.Length; i++)
+        // UTF-16 は 2 バイトで 1 文字として数える。BOM が無いときは、サンプルに 0 バイトがあれば UTF-16 とみなす。
+        var width = 1; var bigEndian = false;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) width = 2;
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) { width = 2; bigEndian = true; }
+        else if (bytes.Contains((byte)0))
         {
-            if (bytes[i] == (byte)'\r')
+            width = 2;
+            var evenZeros = 0; var oddZeros = 0;
+            for (var i = 0; i < bytes.Length; i++)
+                if (bytes[i] == 0) { if (i % 2 == 0) evenZeros++; else oddZeros++; }
+            bigEndian = oddZeros <= evenZeros;
+        }
+        for (var i = 0; i + width <= bytes.Length; i += width)
+        {
+            var unit = CodeUnit(bytes, i, width, bigEndian);
+            if (unit == '\r')
             {
-                if (i + 1 < bytes.Length && bytes[i + 1] == (byte)'\n') { crlf++; i++; }
+                if (i + 2 * width <= bytes.Length && CodeUnit(bytes, i + width, width, bigEndian) == '\n') { crlf++; i += width; }
                 else cr++;
             }
-            else if (bytes[i] == (byte)'\n') lf++;
+            else if (unit == '\n') lf++;
         }
         if (crlf == 0 && cr == 0 && lf == 0) return "";
         if (crlf > 0 && cr == 0 && lf == 0) return "Win";
@@ -344,6 +364,9 @@ public static partial class DirectoryComparer
         if (crlf == 0 && cr == 0 && lf > 0) return "Unix";
         return "Mixed";
     }
+
+    private static int CodeUnit(ReadOnlySpan<byte> bytes, int index, int width, bool bigEndian) =>
+        width == 1 ? bytes[index] : bigEndian ? bytes[index] << 8 | bytes[index + 1] : bytes[index + 1] << 8 | bytes[index];
 
     /// <summary>先頭と、足りなければ末尾のサンプルからバージョン番号と文字列を読む。Win32 API は使わない。</summary>
     private static (string Version, IReadOnlyDictionary<string, string> Strings) ReadVersion(FileStream stream, byte[] sample)
@@ -416,36 +439,21 @@ public static partial class DirectoryComparer
         if (kind != DirectoryEntryKind.File || left is null || right is null || status is DirectoryDifferenceKind.LeftOnly
             or DirectoryDifferenceKind.RightOnly or DirectoryDifferenceKind.Uncompared or DirectoryDifferenceKind.Error or DirectoryDifferenceKind.TypeConflict)
             return (null, null);
-        if (file?.TextDiff is { } text)
-            return (text.Blocks.Count, text.Rows.Count(row => row.IsIgnored));
-        if (file?.BinaryDiff is { } binary)
-            return (binary.Differences.Count, 0);
-        if (status == DirectoryDifferenceKind.Equal)
-            return (0, 0);
+        // ハッシュ・日時とサイズの比較は同じファイルでも数えていないので「*」にする。
         if (mode != DirectoryComparisonMode.Content)
             return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);
+        (int? Differences, int? Ignored) counted = file?.TextDiff is { } text ? (text.Blocks.Count, text.Rows.Count(row => row.IsIgnored))
+            : file?.BinaryDiff is { } binary ? (binary.Differences.Count, 0) : (null, null);
+        // 差異ありのはずが数え直すと 0 のとき（読む間にファイルが変わった）は 0 にせず「*」にする。
+        if (counted.Differences is { } count && !(count == 0 && status == DirectoryDifferenceKind.Modified)) return counted;
+        if (status == DirectoryDifferenceKind.Equal)
+            return (0, 0);
         return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);
     }
 
-    /// <summary>先頭 8 KiB を見て、そのファイルがバイナリかを返す。</summary>
-    private static async Task<bool> ProbeBinaryAsync(string path, CancellationToken token)
-    {
-        await using var stream = File.OpenRead(path);
-        var buffer = new byte[8192];
-        var read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), token).ConfigureAwait(false);
-        return BinaryDiffer.IsProbablyBinary(buffer.AsSpan(0, read));
-    }
-
-    /// <summary>存在するファイル側のどれかがバイナリなら真。</summary>
-    private static async Task<bool> AnySideBinaryAsync(IEnumerable<DirectorySideSnapshot?> sides, CancellationToken token)
-    {
-        foreach (var side in sides)
-        {
-            if (side is not { Kind: DirectoryEntryKind.File, IsFiltered: false, Error: null }) continue;
-            if (await ProbeBinaryAsync(side.Path, token).ConfigureAwait(false)) return true;
-        }
-        return false;
-    }
+    /// <summary>走査時に読んだ先頭 8 KiB で、存在するファイル側のどれかがバイナリなら真。読めなかった側は数えない。</summary>
+    private static bool AnySideBinary(params DirectorySideSnapshot?[] sides) =>
+        sides.Any(side => side is { Kind: DirectoryEntryKind.File, IsFiltered: false, Error: null, SampleIsBinary: true });
 
     private static Dictionary<string, DirectorySideSnapshot>[] ScanSides(string[] roots, DirectoryComparisonOptions options,
         StringComparer comparer, CancellationToken cancellationToken)

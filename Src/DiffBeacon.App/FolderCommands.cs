@@ -10,7 +10,8 @@ internal static class FolderCommands
         List<string>? selections = null, Action<string, string>? planOption = null,
         Func<string, FileFilter>? filterOption = null, Action<string>? middleOption = null, CancellationToken cancellationToken = default)
     {
-        var options = new DirectoryComparisonOptions();
+        // CLI は差異数を出さないので、差異のあるファイルを数えるために読み直さない。
+        var options = new DirectoryComparisonOptions { CountDifferences = false };
         var excludes = new List<string>();
         var textFlags = new List<string>();
         var singleton = new HashSet<string>(StringComparer.Ordinal);

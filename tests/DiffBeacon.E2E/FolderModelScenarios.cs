@@ -94,6 +94,61 @@ internal static class FolderModelScenarios
         await Json(work, "independent-process.json", new { pid = process.Id, creationUtc = creation, exitObservedUtc = DateTime.UtcNow,
             actualExit = process.ExitCode, readerSha256 = Hash(Path.Combine(fixture, "verify-model.py")), expectedSha256 = Hash(expectationPath) });
         check("Folder model independent full inputs and plans", process.ExitCode == 0, text + error);
+        await CheckUnreadableAsync(Path.Combine(fixtures, "folder-model-unreadable"), false, run, check);
+    }
+
+    /// <summary>
+    /// 読めないファイル（Windows は他者が FileShare.None で開いたまま、それ以外は mode 000）があっても、
+    /// 日時・サイズ比較と片側だけのファイルの比較が最後まで終わり、どの行もエラーにならないことを実CLIで確かめる。
+    /// 三者（threeWay）では中央を含む3側すべてで確かめる。入力・結果はこの作業フォルダーへ残す。
+    /// </summary>
+    internal static async Task CheckUnreadableAsync(string work, bool threeWay,
+        Func<string, int, bool, string[], Task<CommandResult>> run, Action<string, bool, string> check)
+    {
+        if (Directory.Exists(work)) throw new IOException("読めないファイルの成果物は新しいrunへ作成してください。");
+        var sides = new[] { "left", "middle", "right" }.Take(3).Select(name => Path.Combine(work, name)).ToArray();
+        foreach (var side in sides) Directory.CreateDirectory(side);
+        var locked = new List<string>();
+        for (var index = 0; index < 3; index++)
+        {
+            if (!threeWay && index == 1) continue;
+            var path = Path.Combine(sides[index], "locked.dat");
+            await File.WriteAllBytesAsync(path, [1, 2, 3, 4]);
+            File.SetLastWriteTimeUtc(path, new DateTime(2026, 11, 1 + index, 0, 0, 0, DateTimeKind.Utc));
+            locked.Add(path);
+        }
+        var uniqueSide = threeWay ? 1 : 0;
+        var uniquePath = Path.Combine(sides[uniqueSide], "unique-locked.dat");
+        await File.WriteAllBytesAsync(uniquePath, [5, 6, 7, 8]);
+        locked.Add(uniquePath);
+        var held = new List<FileStream>();
+        try
+        {
+            foreach (var path in locked)
+            {
+                if (OperatingSystem.IsWindows()) held.Add(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None));
+                else File.SetUnixFileMode(path, UnixFileMode.None);
+            }
+            var arguments = threeWay ? new[] { "--directory", sides[0], sides[2], "--middle", sides[1], "--mode", "timestamp" }
+                : new[] { "--directory", sides[0], sides[2], "--mode", "timestamp" };
+            var id = threeWay ? "folder-threeway-unreadable" : "folder-model-unreadable";
+            var result = await run(id, 1, true, arguments);
+            await File.WriteAllTextAsync(Path.Combine(work, "stdout.json"), result.Stdout, new UTF8Encoding(false));
+            using var document = JsonDocument.Parse(result.Stdout);
+            var entries = document.RootElement.GetProperty("entries").EnumerateArray()
+                .ToDictionary(entry => entry.GetProperty("path").GetString()!, entry => (Status: entry.GetProperty("status").GetString(), Error: entry.TryGetProperty("error", out _)));
+            var expectedUnique = threeWay ? "MiddleOnly" : "LeftOnly";
+            check("Folder " + id + " completes without per-file errors",
+                entries.Count == 2 && entries.TryGetValue("locked.dat", out var both) && both == ("Modified", false)
+                && entries.TryGetValue("unique-locked.dat", out var unique) && unique == (expectedUnique, false),
+                string.Join(",", entries.Select(entry => entry.Key + "=" + entry.Value.Status + (entry.Value.Error ? "(error)" : ""))));
+        }
+        finally
+        {
+            foreach (var stream in held) stream.Dispose();
+            if (!OperatingSystem.IsWindows())
+                foreach (var path in locked) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
     }
 
     private static string Within(string root, string relative)

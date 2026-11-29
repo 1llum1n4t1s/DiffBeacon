@@ -82,8 +82,12 @@ public static partial class DirectoryComparer
                         var content = await CompareThreeWayContentAsync(active[0], active[1], active[2],
                             options.TextOptions, options.MaximumContentBytes, cancellationToken).ConfigureAwait(false);
                         contentBinary = content.IsBinary;
-                        differences = content.SignificantCount;
-                        ignoredDifferences = content.IgnoredCount;
+                        // 片側だけのファイルは本家どおり件数を空にする。
+                        if (!IsSingleSide(activePresence))
+                        {
+                            differences = content.SignificantCount;
+                            ignoredDifferences = content.IgnoredCount;
+                        }
                         ml = ml with { Status = content.MiddleLeftEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         mr = mr with { Status = content.MiddleRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
                         lr = lr with { Status = content.LeftRightEqual ? DirectoryDifferenceKind.Equal : DirectoryDifferenceKind.Modified };
@@ -123,7 +127,7 @@ public static partial class DirectoryComparer
                         status = ml.Status == DirectoryDifferenceKind.Equal && mr.Status == DirectoryDifferenceKind.Equal
                             && lr.Status == DirectoryDifferenceKind.Equal ? DirectoryDifferenceKind.Equal : InitialDifference(activePresence);
                         classification = status == DirectoryDifferenceKind.Equal ? null : LeafClassification(ml.Status, mr.Status, lr.Status);
-                        if (kind == DirectoryEntryKind.File)
+                        if (kind == DirectoryEntryKind.File && !IsSingleSide(activePresence))
                         {
                             differences = DirectoryEntry.QuickCompareDifferences;
                             ignoredDifferences = DirectoryEntry.QuickCompareDifferences;
@@ -141,8 +145,7 @@ public static partial class DirectoryComparer
                     classification = null;
                 }
             }
-            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && error is null
-                && await AnySideBinaryAsync(states, cancellationToken).ConfigureAwait(false));
+            var binary = contentBinary ?? (kind == DirectoryEntryKind.File && error is null && AnySideBinary(states));
             nodes.Add(relative, new(relative, l?.Path, r?.Path, kind, status, l?.Size, r?.Size, error)
             {
                 MiddlePath = m?.Path, MiddleSize = m?.Size, LeftState = l, MiddleState = m, RightState = r,
@@ -197,6 +200,9 @@ public static partial class DirectoryComparer
         (states[0] is null ? DirectoryPresence.None : DirectoryPresence.Left)
         | (states[1] is null ? DirectoryPresence.None : DirectoryPresence.Middle)
         | (states[2] is null ? DirectoryPresence.None : DirectoryPresence.Right);
+
+    private static bool IsSingleSide(DirectoryPresence presence) =>
+        presence is DirectoryPresence.Left or DirectoryPresence.Middle or DirectoryPresence.Right;
 
     private static DirectoryDifferenceKind InitialOverall(DirectoryPresence presence) => presence == DirectoryPresence.All
         ? DirectoryDifferenceKind.Uncompared : InitialDifference(presence);

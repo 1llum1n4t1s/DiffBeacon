@@ -313,6 +313,9 @@ internal static class HeadlessFolderViewChecks
             && pane.FolderIconName(b) == "mmissing" && ReferenceEquals(pane.FolderRowBrush(b), WinMergeColors.FolderMissing),
             b is null ? "missing" : pane.FolderCellValue(b, "Result") + " / " + pane.FolderIconName(b));
         screenshot("folder-view-threeway.png");
+        CheckCountsEolAndCreatedSort(pane, list, output, check, pump);
+        pane.LeftPath.Text = l3; pane.BasePath.Text = m3; pane.RightPath.Text = r3;
+        pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
 
         using var file = File.Create(Path.Combine(artifactOutput, "folder-view-bounds.json"));
         using var json = new Utf8JsonWriter(file, new JsonWriterOptions { Indented = true });
@@ -631,6 +634,96 @@ internal static class HeadlessFolderViewChecks
             check("folder columns three-way refuses two-way-only checks", !pane.ApplyFolderColumnChoice(false, [FolderColumn.MiddleSize], reset: false), "");
         }
         finally { pane.ResetFolderColumnsForTest(); Dispatcher.UIThread.RunJobs(); }
+    }
+
+    /// <summary>
+    /// 差異数の意味（同一・ハッシュ・日時・片側だけ・三者バイナリの範囲数・数え直さない比較）、UTF-16 の改行判定、
+    /// 作成日時列の並べ替え（表示文字列ではなく実際の時刻）を、実ファイルで確かめる。
+    /// </summary>
+    private static void CheckCountsEolAndCreatedSort(ComparisonPane pane, ListBox list, string output,
+        Action<string, bool, string> check, Action<Task> pump)
+    {
+        var work = Path.Join(output, "folder-view-counts");
+        string[] roots = [Path.Join(work, "l"), Path.Join(work, "m"), Path.Join(work, "r")];
+        foreach (var root in roots) Directory.CreateDirectory(root);
+        var (l, m, r) = (roots[0], roots[1], roots[2]);
+        DirectoryComparisonResult Compare(bool three, DirectoryComparisonMode mode, bool count = true)
+        {
+            var options = new DirectoryComparisonOptions { Mode = mode, CountDifferences = count };
+            var task = three ? DirectoryComparer.CompareThreeWayAsync(l, m, r, options) : DirectoryComparer.CompareAsync(l, r, options);
+            pump(task);
+            return task.Result;
+        }
+        string Cell(DirectoryComparisonResult model, string path, string column) =>
+            pane.FolderCellValue(model.AllEntries.Single(entry => entry.RelativePath == path), column);
+
+        // UTF-16 の改行は 1 文字（2 バイト）として数える。BOM なしは 0 バイトの位置から LE / BE を決める。
+        var crlf = "line one\r\nline two\r\nline three\r\n"; var lf = "line one\nline two\nline three\n";
+        void WriteBoth(string name, byte[] bytes) { File.WriteAllBytes(Path.Join(l, name), bytes); File.WriteAllBytes(Path.Join(r, name), bytes); }
+        byte[] WithBom(Encoding encoding, string text) => [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
+        WriteBoth("le-bom-crlf.txt", WithBom(Encoding.Unicode, crlf));
+        WriteBoth("le-bom-lf.txt", WithBom(Encoding.Unicode, lf));
+        WriteBoth("be-bom-crlf.txt", WithBom(Encoding.BigEndianUnicode, crlf));
+        WriteBoth("be-bom-lf.txt", WithBom(Encoding.BigEndianUnicode, lf));
+        WriteBoth("le-nobom-crlf.txt", Encoding.Unicode.GetBytes(crlf));
+        WriteBoth("be-nobom-crlf.txt", Encoding.BigEndianUnicode.GetBytes(crlf));
+        WriteBoth("utf8-crlf.txt", Encoding.UTF8.GetBytes(crlf));
+        WriteBoth("same.txt", Encoding.UTF8.GetBytes("same\n"));
+        File.WriteAllText(Path.Join(l, "diff.txt"), "left\n"); File.WriteAllText(Path.Join(r, "diff.txt"), "right side\n");
+        var content = Compare(false, DirectoryComparisonMode.Content);
+        var eols = string.Join("|", new[] { "le-bom-crlf.txt", "le-bom-lf.txt", "be-bom-crlf.txt", "be-bom-lf.txt", "le-nobom-crlf.txt", "be-nobom-crlf.txt", "utf8-crlf.txt" }
+            .Select(name => Cell(content, name, "LeftEol")));
+        check("folder columns read UTF-16 eol per character", eols == "Win|Unix|Win|Unix|Win|Win|Win", eols);
+
+        // 同じファイルの件数: 内容比較は 0、ハッシュと日時・サイズは「*」。差異のあるファイルは数え直す設定のときだけ数える。
+        var hash = Compare(false, DirectoryComparisonMode.Hash); var time = Compare(false, DirectoryComparisonMode.TimeAndSize);
+        var uncounted = Compare(false, DirectoryComparisonMode.Content, count: false);
+        var counts = string.Join("|", Cell(content, "same.txt", "Differences"), Cell(hash, "same.txt", "Differences"), Cell(time, "same.txt", "Differences"),
+            Cell(content, "diff.txt", "Differences"), Cell(uncounted, "diff.txt", "Differences"), Cell(uncounted, "same.txt", "Differences"));
+        check("folder columns count identical files per compare mode and skip recounting when asked", counts == "0|*|*|1|*|0", counts);
+
+        // 三者: 片側だけのファイルは件数が空。三者バイナリは差異範囲の数（2 か所なら 2、同じなら 0）。ハッシュ・日時は「*」。
+        byte[] bytes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        byte[] changed = [.. bytes]; changed[2] = 99; changed[6] = 99;
+        File.WriteAllBytes(Path.Join(l, "two.bin"), changed); File.WriteAllBytes(Path.Join(m, "two.bin"), bytes); File.WriteAllBytes(Path.Join(r, "two.bin"), bytes);
+        foreach (var root in roots) File.WriteAllBytes(Path.Join(root, "same.bin"), bytes);
+        File.WriteAllText(Path.Join(l, "only-left.txt"), "left only\n");
+        File.WriteAllText(Path.Join(m, "only-middle.txt"), "middle only\n");
+        File.WriteAllBytes(Path.Join(r, "only-right.bin"), bytes);
+        foreach (var root in roots) File.WriteAllText(Path.Join(root, "three-same.txt"), "same\n");
+        var cells = new List<string>();
+        foreach (var mode in new[] { DirectoryComparisonMode.Content, DirectoryComparisonMode.Hash, DirectoryComparisonMode.TimeAndSize })
+        {
+            var compared = Compare(true, mode);
+            cells.Add(string.Join(",", new[] { "only-left.txt", "only-middle.txt", "only-right.bin" }.Select(name => "[" + Cell(compared, name, "Differences") + "]")));
+        }
+        var threeContent = Compare(true, DirectoryComparisonMode.Content);
+        var threeHash = Compare(true, DirectoryComparisonMode.Hash);
+        var binaryCounts = string.Join("|", Cell(threeContent, "two.bin", "Differences"), Cell(threeContent, "same.bin", "Differences"),
+            Cell(threeHash, "two.bin", "Differences"), Cell(threeContent, "three-same.txt", "Differences"), Cell(threeContent, "two.bin", "Binary"));
+        check("folder columns leave one-sided files blank in three-way", string.Join(";", cells) == "[],[],[];[],[],[];[],[],[]", string.Join(";", cells));
+        check("folder columns count three-way binary difference ranges", binaryCounts == "2|0|*|0|*", binaryCounts);
+
+        // 作成日時列は表示文字列ではなく時刻で並べる（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できない。
+        if (OperatingSystem.IsLinux()) { check("folder view created-time sort (skipped on Linux)", true, "skipped"); return; }
+        var sortLeft = Path.Join(work, "sort-l"); var sortRight = Path.Join(work, "sort-r");
+        Directory.CreateDirectory(sortLeft); Directory.CreateDirectory(sortRight);
+        foreach (var (name, hour) in new[] { ("a-late.txt", 10), ("z-early.txt", 9) })
+        {
+            File.WriteAllText(Path.Join(sortLeft, name), "x\n"); File.WriteAllText(Path.Join(sortRight, name), "x\n");
+            File.SetCreationTimeUtc(Path.Join(sortLeft, name), new DateTime(2026, 11, 3, hour, 0, 0, DateTimeKind.Utc));
+        }
+        pane.LeftPath.Text = sortLeft; pane.BasePath.Text = ""; pane.RightPath.Text = sortRight;
+        pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var applied = pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false);
+            Dispatcher.UIThread.RunJobs();
+            pane.SortFolderBy("LeftCreated"); Dispatcher.UIThread.RunJobs();
+            var order = string.Join("|", list.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath));
+            check("folder view created-time column sorts by the real time", applied && order == "z-early.txt|a-late.txt", order);
+        }
+        finally { pane.ClearFolderSortForTest(); pane.ResetFolderColumnsForTest(); Dispatcher.UIThread.RunJobs(); }
     }
 
     private static void Click(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
