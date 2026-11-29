@@ -39,13 +39,13 @@ internal static class HeadlessImageDefaultsChecks
         var other = new ImageComparisonEngine.DecodedFrame(2, 2, 2, [0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255]);
         foreach (var (name, label) in new[] { ("round.jpg", "JPEG"), ("round.gif", "GIF"), ("round.bmp", "BMP"), ("round.webp", "WebP") })
         {
-            var path = Path.Combine(folder, name);
+            var path = Path.Join(folder, name);
             pump(ImagePngStore.SaveAsync(path, frame, []));
             var opened = ImageComparisonEngine.OpenBytesAsync(File.ReadAllBytes(path), CancellationToken.None);
             pump(opened);
             check("image save keeps " + label + " dimensions", opened.Result.Width == 2 && opened.Result.Height == 2 && opened.Result.FrameCount == 1, opened.Result.Width + "x" + opened.Result.Height);
         }
-        var pagesPath = Path.Combine(folder, "pages.tif");
+        var pagesPath = Path.Join(folder, "pages.tif");
         var pages = ImagePngStore.SavePagesAsync(pagesPath, [frame, other], 0, []);
         pump(pages);
         var reopened = ImageComparisonEngine.OpenBytesAsync(File.ReadAllBytes(pagesPath), CancellationToken.None);

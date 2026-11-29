@@ -184,10 +184,10 @@ internal static class HeadlessEditCommandChecks
             pump(pane.ExecuteFrameCommandAsync(FrameCommand.AddMarker));
             pane.MarkerDialogShown = null;
             check("edit marker records the selection in the first color", pane.TextMarkers.Count == 1 && pane.TextMarkers[0] == "extra" && pane.TextMarkerColors[0] == 0
-                && pane.TextMarkerVisible.Count == 1 && pane.TextMarkerVisible[0] == false && pane.DiffEditor(0).Options.EnableRectangularSelection,
+                && pane.TextMarkerVisible.Count == 1 && !pane.TextMarkerVisible[0] && pane.DiffEditor(0).Options.EnableRectangularSelection,
                 string.Join("|", pane.TextMarkers));
             pane.ClearTextMarkers();
-            var markerFile = Path.Combine(output, "markers", "view-options.json");
+            var markerFile = Path.Join(output, "markers", "view-options.json");
             Directory.CreateDirectory(Path.GetDirectoryName(markerFile)!);
             var markerStore = new TextMarkerStore(markerFile);
             var regexMarker = new TextMarker("e.tra", 1, false, false, true, true);
@@ -201,10 +201,10 @@ internal static class HeadlessEditCommandChecks
             var sharedTab = window.AddSession();
             check("new tab receives the shared markers", sharedTab.TextMarkers.Count == 1 && sharedTab.TextMarkers[0] == "shared" && sharedTab.TextMarkerColors[0] == 2, string.Join("|", sharedTab.TextMarkers));
             window.SelectSession(window.SessionPanes.ToList().IndexOf(pane));
-            var badDirectory = Path.Combine(output, "markers-bad");
+            var badDirectory = Path.Join(output, "markers-bad");
             Directory.CreateDirectory(badDirectory);
-            var badOptions = Path.Combine(badDirectory, "view-options.json");
-            File.WriteAllText(Path.Combine(badDirectory, "markers.json"), """{"enabled":true,"markers":[{"text":"(?R)","color":0,"regex":true,"visible":true}]}""");
+            var badOptions = Path.Join(badDirectory, "view-options.json");
+            File.WriteAllText(Path.Join(badDirectory, "markers.json"), """{"enabled":true,"markers":[{"text":"(?R)","color":0,"regex":true,"visible":true}]}""");
             var badLoad = new TextMarkerStore(badOptions).Load();
             var longText = new string('a', 1025);
             var longSaved = markerStore.Save(true, [new TextMarker(longText, 0, false, false, false, true)], out var longError);
@@ -263,7 +263,7 @@ internal static class HeadlessEditCommandChecks
             var leftFull = Path.GetFullPath(pane.LeftPath.Text ?? "");
             var rightFull = Path.GetFullPath(pane.RightPath.Text ?? "");
             window.RememberRecent(pane.LeftPath.Text, pane.RightPath.Text);
-            var recentFolder = Path.Combine(work, "recent-folder");
+            var recentFolder = Path.Join(work, "recent-folder");
             Directory.CreateDirectory(recentFolder);
             window.RememberRecent(recentFolder);
             var recent = window.RecentFiles;
@@ -310,7 +310,7 @@ internal static class HeadlessEditCommandChecks
             check("edit rectangle cut removes the columns and copies them", pane.LeftEditor.Text == "ad\neh\nijkl\n" && clipped == "bc\nfg",
                 Escape(pane.LeftEditor.Text) + " clip=" + Escape(clipboard.Text));
 
-            var conflict = Path.Combine(work, "sample.conflict");
+            var conflict = Path.Join(work, "sample.conflict");
             File.WriteAllText(conflict, "common\n<<<<<<< mine\nmine-line\n=======\ntheirs-line\n>>>>>>> theirs\ntail\n", new UTF8Encoding(false));
             var fileMenu = window.FrameMenu!.Items.OfType<MenuItem>().First(item => item.Header as string == "ファイル(_F)");
             var fileHeaders = fileMenu.Items.OfType<MenuItem>().Select(item => item.Header as string ?? "").ToArray();
@@ -334,7 +334,7 @@ internal static class HeadlessEditCommandChecks
             pump(pane.ExecuteFrameCommandAsync(FrameCommand.SaveRight));
             check("edit conflict save overwrites the original file", File.ReadAllText(conflict) == "common\nresolved\ntail\n" && pane.ConflictSavePath is null, Escape(File.ReadAllText(conflict)));
 
-            var three = Path.Combine(work, "three.conflict");
+            var three = Path.Join(work, "three.conflict");
             File.WriteAllText(three, "common\n<<<<<<< mine\nmine-line\n||||||| base\nbase-line\n=======\ntheirs-line\n>>>>>>> theirs\n", new UTF8Encoding(false));
             pane.DiscardChanges();
             pump(pane.OpenConflictFileAsync(three));
@@ -345,7 +345,7 @@ internal static class HeadlessEditCommandChecks
             var leftReadOnly = readOnlyBoxes.First(box => box.Name == "open-readonly-left");
             check("open view has a read-only box for each path", readOnlyBoxes.Length == 3 && leftReadOnly.IsChecked == true && pane.LeftEditor.IsReadOnly, $"{leftReadOnly.IsChecked}");
             leftReadOnly.IsChecked = false;
-            check("open view read-only box clears the left side", pane.LeftEditor.IsReadOnly == false && leftReadOnly.IsChecked == false, pane.LeftEditor.IsReadOnly.ToString());
+            check("open view read-only box clears the left side", !pane.LeftEditor.IsReadOnly && leftReadOnly.IsChecked == false, pane.LeftEditor.IsReadOnly.ToString());
             var bound = pane.RightPath.Text;
             check("edit conflict save stays on the parsed file", pane.ConflictSavePath == three, pane.ConflictSavePath ?? "");
             pane.RightPath.Text = conflict;

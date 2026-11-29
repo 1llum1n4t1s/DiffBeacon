@@ -63,14 +63,14 @@ internal static partial class HeadlessViewOptionsChecks
                 && root.GetProperty("showTabBar").GetBoolean() && root.GetProperty("showMenuBar").GetBoolean()
                 && root.GetProperty("lockedSide").GetInt32() == -1 && root.GetProperty("viewTopMargin").GetBoolean() == false
                 && root.GetProperty("uiLanguage").GetString() == "Japanese" && root.GetProperty("toolbarIconSize").GetInt32() == 16
-                && root.GetProperty("darkTheme").GetBoolean() == false && root.GetProperty("showOutputPane").GetBoolean() == false
-                && root.GetProperty("tabBarOnTitleBar").GetBoolean() == false && root.GetProperty("externalEditorCommand").GetString() == ""
+                && !root.GetProperty("darkTheme").GetBoolean() && !root.GetProperty("showOutputPane").GetBoolean()
+                && !root.GetProperty("tabBarOnTitleBar").GetBoolean() && root.GetProperty("externalEditorCommand").GetString() == ""
                 && root.GetProperty("ocrCommand").GetString() == ""
                 && root.GetProperty("showIdenticalItems").GetBoolean() && root.GetProperty("showDifferentItems").GetBoolean()
                 && root.GetProperty("showUniqueLeftItems").GetBoolean() && root.GetProperty("showUniqueMiddleItems").GetBoolean()
                 && root.GetProperty("showUniqueRightItems").GetBoolean() && root.GetProperty("showSkippedItems").GetBoolean()
                 && root.GetProperty("showBinaryFiles").GetBoolean()
-                && root.GetProperty("detectMovedBlocks").GetBoolean() == false
+                && !root.GetProperty("detectMovedBlocks").GetBoolean()
                 && root.GetProperty("moveCursorOnClick").GetBoolean()
                 && root.EnumerateObject().Count() == 37, text);
         }

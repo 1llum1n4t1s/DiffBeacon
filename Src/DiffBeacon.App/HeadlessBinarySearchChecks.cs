@@ -42,7 +42,7 @@ internal static class HeadlessBinarySearchChecks
                 var pane = Add(source, three); var panel = Binary(pane);
                 if (!three)
                 {
-                    var report = Path.Combine(root, "binary.html");
+                    var report = Path.Join(root, "binary.html");
                     Wait(pane.SaveReportAsync(report));
                     var text = File.ReadAllText(report);
                     check("binary compare saves an HTML report of the open bytes", text.Contains("バイナリ比較") && text.Contains("差異 0 バイト"), text.Length.ToString());

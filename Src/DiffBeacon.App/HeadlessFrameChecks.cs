@@ -191,8 +191,8 @@ internal static class HeadlessFrameChecks
         }
 
         // 移動行。既定は検出しない。ロケーションペインのメニューで有効にすると、本家の移動色になり、移動先へ跳ぶ。
-        var moveLeft = Path.Combine(output, "moved-left.txt");
-        var moveRight = Path.Combine(output, "moved-right.txt");
+        var moveLeft = Path.Join(output, "moved-left.txt");
+        var moveRight = Path.Join(output, "moved-right.txt");
         File.WriteAllText(moveLeft, "anchor\nalpha\nbeta\nz1\nz2\nz3\ntail\n", new UTF8Encoding(false));
         File.WriteAllText(moveRight, "anchor\nz1\nz2\nz3\ntail\nalpha\nbeta\n", new UTF8Encoding(false));
         Dialogs.ConfirmationShown = dialog =>

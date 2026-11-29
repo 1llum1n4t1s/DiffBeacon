@@ -36,8 +36,8 @@ internal static class HeadlessFolderViewChecks
         Directory.CreateDirectory(Path.Combine(left, "sub")); Directory.CreateDirectory(Path.Combine(right, "sub"));
         Directory.CreateDirectory(Path.Combine(left, "left-dir"));
         Write(left, "same.txt", "same\n"); Write(right, "same.txt", "same\n");
-        File.WriteAllBytes(Path.Combine(left, "nul.bin"), [0, 1, 2, 3]);
-        File.WriteAllBytes(Path.Combine(right, "nul.bin"), [0, 1, 2, 3]);
+        File.WriteAllBytes(Path.Join(left, "nul.bin"), [0, 1, 2, 3]);
+        File.WriteAllBytes(Path.Join(right, "nul.bin"), [0, 1, 2, 3]);
         Write(left, "diff.txt", "left\n"); Write(right, "diff.txt", "right side\n");
         Write(left, "left-only.txt", "left only\n"); Write(right, "right-only.bin", "right only\n");
         Write(left, "sub/inner.txt", "inner left\n"); Write(right, "sub/inner.txt", "inner right\n");
@@ -108,17 +108,17 @@ internal static class HeadlessFolderViewChecks
             && pane.FolderColumnTitles[0] == "フォルダー" && pane.FolderColumnTitles[1] == "名前", string.Join("|", pane.FolderColumnTitles));
         pane.ResetFolderColumnsForTest();
         Dispatcher.UIThread.RunJobs();
-        var created = File.GetCreationTimeUtc(Path.Combine(left, "same.txt")).ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var created = File.GetCreationTimeUtc(Path.Join(left, "same.txt")).ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         var same = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
         check("folder created-time column shows the file creation time", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false)
             && pane.FolderCellValue(same, "LeftCreated") == created, pane.FolderCellValue(same, "LeftCreated") + " / " + created);
-        var facts = Path.Combine(left, "facts.txt");
+        var facts = Path.Join(left, "facts.txt");
         File.WriteAllBytes(facts, Encoding.UTF8.GetPreamble().Concat("a\r\nb\r\n"u8.ToArray()).ToArray());
-        File.Copy(facts, Path.Combine(right, "facts.txt"), overwrite: true);
-        var versionPath = Path.Combine(left, "ver.bin");
+        File.Copy(facts, Path.Join(right, "facts.txt"), overwrite: true);
+        var versionPath = Path.Join(left, "ver.bin");
         var version = new byte[] { 0xBD, 0x04, 0xEF, 0xFE, 0, 0, 0, 0, 0x02, 0x00, 0x01, 0x00, 0x04, 0x00, 0x03, 0x00 };
         File.WriteAllBytes(versionPath, version);
-        File.Copy(versionPath, Path.Combine(right, "ver.bin"), overwrite: true);
+        File.Copy(versionPath, Path.Join(right, "ver.bin"), overwrite: true);
         pane.LeftPath.Text = left; pane.RightPath.Text = right;
         pump(pane.ComparePathsAsync());
         Dispatcher.UIThread.RunJobs();
@@ -130,8 +130,8 @@ internal static class HeadlessFolderViewChecks
             pane.FolderCellValue(factsEntry, "LeftEncoding") + "/" + pane.FolderCellValue(factsEntry, "LeftEol") + "/" + pane.FolderCellValue(versionEntry, "LeftVersion") + "/" + pane.FolderCellValue(versionEntry, "LeftEol"));
         var companyLeft = Encoding.Unicode.GetBytes("CompanyName\0Acme\0");
         var companyRight = Encoding.Unicode.GetBytes("CompanyName\0Other\0");
-        var propLeft = Path.Combine(left, "prop.bin");
-        var propRight = Path.Combine(right, "prop.bin");
+        var propLeft = Path.Join(left, "prop.bin");
+        var propRight = Path.Join(right, "prop.bin");
         File.WriteAllBytes(propLeft, companyLeft);
         File.WriteAllBytes(propRight, companyRight);
         pane.LeftPath.Text = left; pane.RightPath.Text = right;
@@ -153,8 +153,8 @@ internal static class HeadlessFolderViewChecks
             pane.FolderCellValue(propEntry, "PropCompany"));
         File.Delete(propLeft); File.Delete(propRight);
         pane.ResetFolderColumnsForTest();
-        File.Delete(facts); File.Delete(Path.Combine(right, "facts.txt"));
-        File.Delete(versionPath); File.Delete(Path.Combine(right, "ver.bin"));
+        File.Delete(facts); File.Delete(Path.Join(right, "facts.txt"));
+        File.Delete(versionPath); File.Delete(Path.Join(right, "ver.bin"));
         pump(pane.ComparePathsAsync());
         Dispatcher.UIThread.RunJobs();
         var roots = pane.FolderRootPathTexts;
