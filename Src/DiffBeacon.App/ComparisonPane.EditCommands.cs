@@ -465,8 +465,8 @@ public sealed partial class ComparisonPane
                 (1, 2) => "Go to Moved Line Between Middle and Right\tCtrl+Alt+G",
                 _ => "Go to Moved Line\tCtrl+Shift+G",
             };
-            // 割当ては Ctrl+Shift+G だけ（Ctrl+Alt+G は無い）。中央と右の項目はカタログの翻訳を引くため msgid は WinMerge のままにし、見出しのキー表記だけを合わせる。
-            item.Header = UiText.Menu(msgid).Replace("Ctrl+Alt+G", "Ctrl+Shift+G", StringComparison.Ordinal);
+            // msgid はカタログの訳を引くため WinMerge のまま。キー表記はタブより後ろを切り捨てて割当てから出す。
+            item.Header = UiText.Menu(msgid);
             item.IsEnabled = MovedTarget(side) is not null;
         }
     }

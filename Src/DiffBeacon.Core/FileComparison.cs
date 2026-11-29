@@ -336,16 +336,17 @@ public static partial class DirectoryComparer
     {
         if (binary) return bytes.Length == 0 ? "" : "Binary";
         var crlf = 0; var cr = 0; var lf = 0;
-        // UTF-16 は 2 バイトで 1 文字として数える。BOM が無いときは、サンプルに 0 バイトがあれば UTF-16 とみなす。
+        // UTF-16 は 2 バイトで 1 文字として数える。BOM が無いときは、バイナリ判定と同じ先頭 8 KiB に 0 バイトがあれば UTF-16 とみなす。
         var width = 1; var bigEndian = false;
+        var head = bytes[..Math.Min(bytes.Length, 8192)];
         if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) width = 2;
         else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) { width = 2; bigEndian = true; }
-        else if (bytes.Contains((byte)0))
+        else if (head.Contains((byte)0))
         {
             width = 2;
             var evenZeros = 0; var oddZeros = 0;
-            for (var i = 0; i < bytes.Length; i++)
-                if (bytes[i] == 0) { if (i % 2 == 0) evenZeros++; else oddZeros++; }
+            for (var i = 0; i < head.Length; i++)
+                if (head[i] == 0) { if (i % 2 == 0) evenZeros++; else oddZeros++; }
             bigEndian = oddZeros <= evenZeros;
         }
         for (var i = 0; i + width <= bytes.Length; i += width)
@@ -444,8 +445,7 @@ public static partial class DirectoryComparer
             return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);
         (int? Differences, int? Ignored) counted = file?.TextDiff is { } text ? (text.Blocks.Count, text.Rows.Count(row => row.IsIgnored))
             : file?.BinaryDiff is { } binary ? (binary.Differences.Count, 0) : (null, null);
-        // 差異ありのはずが数え直すと 0 のとき（読む間にファイルが変わった）は 0 にせず「*」にする。
-        if (counted.Differences is { } count && !(count == 0 && status == DirectoryDifferenceKind.Modified)) return counted;
+        if (counted.Differences is not null) return counted;
         if (status == DirectoryDifferenceKind.Equal)
             return (0, 0);
         return (DirectoryEntry.QuickCompareDifferences, DirectoryEntry.QuickCompareDifferences);

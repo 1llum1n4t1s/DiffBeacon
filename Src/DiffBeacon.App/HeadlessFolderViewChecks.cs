@@ -668,12 +668,14 @@ internal static class HeadlessFolderViewChecks
         WriteBoth("le-nobom-crlf.txt", Encoding.Unicode.GetBytes(crlf));
         WriteBoth("be-nobom-crlf.txt", Encoding.BigEndianUnicode.GetBytes(crlf));
         WriteBoth("utf8-crlf.txt", Encoding.UTF8.GetBytes(crlf));
+        // 先頭 8 KiB より後ろにだけ NUL があるテキストは UTF-16 とみなさず、バイト単位で数える。
+        WriteBoth("utf8-late-nul-crlf.txt", [.. Encoding.UTF8.GetBytes(new string('a', 9000) + "\r\n" + crlf), 0]);
         WriteBoth("same.txt", Encoding.UTF8.GetBytes("same\n"));
         File.WriteAllText(Path.Join(l, "diff.txt"), "left\n"); File.WriteAllText(Path.Join(r, "diff.txt"), "right side\n");
         var content = Compare(false, DirectoryComparisonMode.Content);
-        var eols = string.Join("|", new[] { "le-bom-crlf.txt", "le-bom-lf.txt", "be-bom-crlf.txt", "be-bom-lf.txt", "le-nobom-crlf.txt", "be-nobom-crlf.txt", "utf8-crlf.txt" }
+        var eols = string.Join("|", new[] { "le-bom-crlf.txt", "le-bom-lf.txt", "be-bom-crlf.txt", "be-bom-lf.txt", "le-nobom-crlf.txt", "be-nobom-crlf.txt", "utf8-crlf.txt", "utf8-late-nul-crlf.txt" }
             .Select(name => Cell(content, name, "LeftEol")));
-        check("folder columns read UTF-16 eol per character", eols == "Win|Unix|Win|Unix|Win|Win|Win", eols);
+        check("folder columns read UTF-16 eol per character", eols == "Win|Unix|Win|Unix|Win|Win|Win|Win", eols);
 
         // 同じファイルの件数: 内容比較は 0、ハッシュと日時・サイズは「*」。差異のあるファイルは数え直す設定のときだけ数える。
         var hash = Compare(false, DirectoryComparisonMode.Hash); var time = Compare(false, DirectoryComparisonMode.TimeAndSize);
@@ -704,14 +706,15 @@ internal static class HeadlessFolderViewChecks
         check("folder columns leave one-sided files blank in three-way", string.Join(";", cells) == "[],[],[];[],[],[];[],[],[]", string.Join(";", cells));
         check("folder columns count three-way binary difference ranges", binaryCounts == "2|0|*|0|*", binaryCounts);
 
-        // 作成日時列は表示文字列ではなく時刻で並べる（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できないため、結果を残さない（成功扱いにしない）。
+        // 作成日時列は表示文字列ではなく時刻で並べる。一覧はローカル時刻 H:mm:ss なので、ローカルの 9:00 と 10:00 を設定し、
+        // タイムゾーンに関係なく桁の境目をまたぐ（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できないため、結果を残さない（成功扱いにしない）。
         if (OperatingSystem.IsLinux()) return;
         var sortLeft = Path.Join(work, "sort-l"); var sortRight = Path.Join(work, "sort-r");
         Directory.CreateDirectory(sortLeft); Directory.CreateDirectory(sortRight);
         foreach (var (name, hour) in new[] { ("a-late.txt", 10), ("z-early.txt", 9) })
         {
             File.WriteAllText(Path.Join(sortLeft, name), "x\n"); File.WriteAllText(Path.Join(sortRight, name), "x\n");
-            File.SetCreationTimeUtc(Path.Join(sortLeft, name), new DateTime(2026, 11, 3, hour, 0, 0, DateTimeKind.Utc));
+            File.SetCreationTimeUtc(Path.Join(sortLeft, name), new DateTime(2026, 11, 3, hour, 0, 0, DateTimeKind.Local).ToUniversalTime());
         }
         pane.LeftPath.Text = sortLeft; pane.BasePath.Text = ""; pane.RightPath.Text = sortRight;
         pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
