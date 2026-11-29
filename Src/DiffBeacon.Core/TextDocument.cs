@@ -82,7 +82,7 @@ public sealed class TextDocument
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var (selected, bom) = encodingName switch
         {
-            "utf-8" => ((Encoding)new UTF8Encoding(false, true), Array.Empty<byte>()),
+            "utf-8" => (new UTF8Encoding(false, true), Array.Empty<byte>()),
             "utf-8-bom" => (new UTF8Encoding(true, true), new byte[] { 0xEF, 0xBB, 0xBF }),
             "utf-16" => (new UnicodeEncoding(false, true, true), new byte[] { 0xFF, 0xFE }),
             "windows-1252" => (Encoding.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback), Array.Empty<byte>()),

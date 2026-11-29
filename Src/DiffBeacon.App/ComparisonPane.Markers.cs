@@ -36,8 +36,7 @@ public sealed partial class ComparisonPane
                 };
                 list.Items.Add(box);
             }
-            if (draft.Count == 0) selected = -1;
-            else selected = Math.Clamp(selected, 0, draft.Count - 1);
+            selected = draft.Count == 0 ? -1 : Math.Clamp(selected, 0, draft.Count - 1);
             list.SelectedIndex = selected;
             syncing = false;
             LoadSelected();
@@ -55,7 +54,7 @@ public sealed partial class ComparisonPane
             var marker = draft[selected];
             find.Text = marker.Text; color.SelectedIndex = Math.Clamp(marker.ColorIndex, 0, 2);
             matchCase.IsChecked = marker.MatchCase; regex.IsChecked = marker.Regex;
-            whole.IsChecked = marker.Regex ? false : marker.WholeWord; whole.IsEnabled = !marker.Regex;
+            whole.IsChecked = !marker.Regex && marker.WholeWord; whole.IsEnabled = !marker.Regex;
             syncing = false;
         }
         void StoreSelected()
@@ -66,7 +65,7 @@ public sealed partial class ComparisonPane
             draft[selected] = marker with
             {
                 Text = find.Text ?? "", ColorIndex = Math.Clamp(color.SelectedIndex, 0, 2),
-                MatchCase = matchCase.IsChecked == true, WholeWord = useRegex ? false : whole.IsChecked == true,
+                MatchCase = matchCase.IsChecked == true, WholeWord = !useRegex && whole.IsChecked == true,
                 Regex = useRegex, Visible = marker.Visible,
             };
             syncing = true;
@@ -92,9 +91,8 @@ public sealed partial class ComparisonPane
             StoreSelected();
             if (draft.Any(marker => marker.Text.Length == 0)) { message.Text = "印の文字列が空です。"; return false; }
             if (draft.Any(marker => marker.Text.Length > 1024)) { message.Text = "印の文字列は1024文字以下にしてください。"; return false; }
-            foreach (var marker in draft)
+            foreach (var marker in draft.Where(marker => marker.Regex))
             {
-                if (!marker.Regex) continue;
                 try
                 {
                     PcrePattern.RejectUnsupported(marker.Text);

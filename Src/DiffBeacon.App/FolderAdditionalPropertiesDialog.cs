@@ -29,8 +29,8 @@ internal sealed class FolderAdditionalPropertiesDialog : Window
         Title = UiText.Phrase("Additional Properties");
         Width = 560; Height = 360; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        foreach (var column in selected)
-            if (FolderColumnCatalog.PropertyColumns.Contains(column) && !_chosen.Contains(column)) _chosen.Add(column);
+        foreach (var column in selected.Where(column => FolderColumnCatalog.PropertyColumns.Contains(column) && !_chosen.Contains(column)))
+            _chosen.Add(column);
         var template = new FuncDataTemplate<FolderColumn>((column, _) =>
             new TextBlock { Text = FolderColumnCatalog.Info(column, false).Title }, false);
         _available.ItemTemplate = template;
@@ -95,8 +95,8 @@ internal sealed class FolderAdditionalPropertiesDialog : Window
     private void Reload()
     {
         _available.Items.Clear();
-        foreach (var column in FolderColumnCatalog.PropertyColumns)
-            if (!_chosen.Contains(column)) _available.Items.Add(column);
+        foreach (var column in FolderColumnCatalog.PropertyColumns.Where(column => !_chosen.Contains(column)))
+            _available.Items.Add(column);
         _selected.Items.Clear();
         foreach (var column in _chosen) _selected.Items.Add(column);
     }

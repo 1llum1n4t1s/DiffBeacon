@@ -109,7 +109,7 @@ public sealed partial class ComparisonPane
     /// <summary>側をメニューの読取り専用にする、または外す。祖先の中央は外せない。</summary>
     internal void SetManualReadOnly(int side, bool value)
     {
-        if (side == 1 && !IndependentText && value == false && _baseText is not null) { _status.Text = "祖先は読取り専用です。"; return; }
+        if (side == 1 && !IndependentText && !value && _baseText is not null) { _status.Text = "祖先は読取り専用です。"; return; }
         _manualReadOnly[side] = value;
         if (side == 0)
         {

@@ -101,9 +101,9 @@ internal static class MovedBlockAnalysis
             var lowRight = rightLine;
             var leftStart = leftLines.Count == 0 ? int.MaxValue : leftLines[0];
             var rightStart = rightLines.Count == 0 ? int.MaxValue : rightLines[0];
-            while (leftKey.ContainsKey(lowLeft - 1) && rightKey.ContainsKey(lowRight - 1)
+            while (leftKey.TryGetValue(lowLeft - 1, out var lowLeftKey) && rightKey.TryGetValue(lowRight - 1, out var lowRightKey)
                 && (fromLeft ? lowLeft - 1 >= leftStart : lowRight - 1 >= rightStart)
-                && !movedLeft.ContainsKey(lowLeft - 1) && leftKey[lowLeft - 1] == rightKey[lowRight - 1])
+                && !movedLeft.ContainsKey(lowLeft - 1) && lowLeftKey == lowRightKey)
             {
                 lowLeft--;
                 lowRight--;
@@ -112,9 +112,9 @@ internal static class MovedBlockAnalysis
             var highRight = rightLine;
             var leftEnd = leftLines.Count == 0 ? int.MinValue : leftLines[^1];
             var rightEnd = rightLines.Count == 0 ? int.MinValue : rightLines[^1];
-            while (leftKey.ContainsKey(highLeft + 1) && rightKey.ContainsKey(highRight + 1)
+            while (leftKey.TryGetValue(highLeft + 1, out var highLeftKey) && rightKey.TryGetValue(highRight + 1, out var highRightKey)
                 && (fromLeft ? highLeft + 1 <= leftEnd : highRight + 1 <= rightEnd)
-                && !movedLeft.ContainsKey(highLeft + 1) && leftKey[highLeft + 1] == rightKey[highRight + 1])
+                && !movedLeft.ContainsKey(highLeft + 1) && highLeftKey == highRightKey)
             {
                 highLeft++;
                 highRight++;

@@ -167,7 +167,7 @@ public sealed partial class ComparisonPane
         var goTo = Entry("&Go to...\tCtrl+G", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoTo));
         var definition = Entry("Go to &Definition\tF12", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoToDefinition));
         var moveCursor = new MenuItem { Header = UiText.Menu("Move Cursor on &Click"), Tag = "Move Cursor on &Click", ToggleType = MenuItemToggleType.CheckBox, IsChecked = _locationPane.MoveCursorOnClick };
-        moveCursor.Click += (_, _) => { if (_owner is MainWindow window) window.SetMoveCursorOnClick(moveCursor.IsChecked == true); };
+        moveCursor.Click += (_, _) => { if (_owner is MainWindow window) window.SetMoveCursorOnClick(moveCursor.IsChecked); };
         var none = new MenuItem { Header = UiText.Menu("&No Moved Blocks"), Tag = "&No Moved Blocks", ToggleType = MenuItemToggleType.Radio };
         var all = new MenuItem { Header = UiText.Menu("&All Moved Blocks"), Tag = "&All Moved Blocks", ToggleType = MenuItemToggleType.Radio };
         none.Click += (_, _) => { if (_owner is MainWindow window) _ = window.SetDetectMovedBlocksAsync(false); };

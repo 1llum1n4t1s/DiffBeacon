@@ -651,9 +651,8 @@ public sealed partial class MainWindow
     /// <summary>比較した実在ファイルを、最近使った一覧の先頭へ足す。</summary>
     internal void RememberRecent(params string?[] paths)
     {
-        foreach (var path in paths)
+        foreach (var path in paths.OfType<string>().Where(path => !string.IsNullOrWhiteSpace(path) && (File.Exists(path) || Directory.Exists(path))))
         {
-            if (string.IsNullOrWhiteSpace(path) || (!File.Exists(path) && !Directory.Exists(path))) continue;
             var full = Path.GetFullPath(path);
             _recent.RemoveAll(item => string.Equals(item, full, StringComparison.OrdinalIgnoreCase));
             _recent.Insert(0, full);

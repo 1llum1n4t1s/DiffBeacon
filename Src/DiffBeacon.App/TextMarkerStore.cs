@@ -55,7 +55,7 @@ internal sealed class TextMarkerStore
     {
         if (string.IsNullOrWhiteSpace(viewOptionsPath)) return;
         var directory = Path.GetDirectoryName(viewOptionsPath);
-        _path = string.IsNullOrWhiteSpace(directory) ? null : Path.Combine(directory, "markers.json");
+        _path = string.IsNullOrWhiteSpace(directory) ? null : Path.Join(directory, "markers.json");
     }
 
     /// <summary>比較入力を上書きしないための検査。</summary>
@@ -124,7 +124,7 @@ internal sealed class TextMarkerStore
             };
             var directory = Path.GetDirectoryName(path) ?? throw new IOException("印の設定の保存先を解決できません。");
             Directory.CreateDirectory(directory);
-            temporary = Path.Combine(directory, ".diffbeacon-markers-" + Guid.NewGuid().ToString("N") + ".tmp");
+            temporary = Path.Join(directory, ".diffbeacon-markers-" + Guid.NewGuid().ToString("N") + ".tmp");
             var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, TextMarkerSettingsJsonContext.Default.TextMarkerSettings);
             if (bytes.Length > 64 * 1024) throw new InvalidDataException("印の設定は64 KiB以下です。");
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
