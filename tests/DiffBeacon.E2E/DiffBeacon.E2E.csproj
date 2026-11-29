@@ -2,6 +2,12 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsAotCompatible>false</IsAotCompatible>
+    <!--
+      プラットフォーム互換性の解析（CA1416/CA1422）は、巨大なシナリオ関数と OperatingSystem.Is* の分岐の組で
+      コンパイラーのメモリを約8GB、時間を約6分使う（無効化で約0.8GB・約20秒）。E2E は AOT 対象外の検証用 exe で、
+      OS ごとの経路は CI の全 OS 構成で実行して確かめるため、ここだけ解析を止める。
+    -->
+    <NoWarn>$(NoWarn);CA1416;CA1422</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Src/DiffBeacon.Providers/DiffBeacon.Providers.csproj" />
