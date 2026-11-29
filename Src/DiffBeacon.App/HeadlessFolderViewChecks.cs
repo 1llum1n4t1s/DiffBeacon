@@ -704,8 +704,8 @@ internal static class HeadlessFolderViewChecks
         check("folder columns leave one-sided files blank in three-way", string.Join(";", cells) == "[],[],[];[],[],[];[],[],[]", string.Join(";", cells));
         check("folder columns count three-way binary difference ranges", binaryCounts == "2|0|*|0|*", binaryCounts);
 
-        // 作成日時列は表示文字列ではなく時刻で並べる（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できない。
-        if (OperatingSystem.IsLinux()) { check("folder view created-time sort (skipped on Linux)", true, "skipped"); return; }
+        // 作成日時列は表示文字列ではなく時刻で並べる（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できないため、結果を残さない（成功扱いにしない）。
+        if (OperatingSystem.IsLinux()) return;
         var sortLeft = Path.Join(work, "sort-l"); var sortRight = Path.Join(work, "sort-r");
         Directory.CreateDirectory(sortLeft); Directory.CreateDirectory(sortRight);
         foreach (var (name, hour) in new[] { ("a-late.txt", 10), ("z-early.txt", 9) })

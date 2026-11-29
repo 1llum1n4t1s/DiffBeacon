@@ -26,8 +26,8 @@ internal static class HeadlessImageDragChecks
         SharedMenuBoundaryChecks();
         {
             var privatePath = Path.Join(folder, "private-temp.tmp");
-            if (OperatingSystem.IsWindows()) check("image private temporary file is owner-only at creation (skipped on Windows)", true, "skipped: Unix mode is checked on osx-arm64 CI");
-            else
+            // Unix のファイルモードは Windows に無いため、確認は osx-arm64 の CI だけで行い、Windows では結果を残さない（成功扱いにしない）。
+            if (!OperatingSystem.IsWindows())
             {
                 using (var created = ImagePngStore.CreatePrivateTemporaryStream(privatePath))
                     check("image private temporary file is 0600 before the first write", File.GetUnixFileMode(privatePath) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), File.GetUnixFileMode(privatePath).ToString());
