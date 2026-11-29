@@ -694,9 +694,8 @@ internal static class HeadlessFolderViewChecks
         File.WriteAllBytes(Path.Join(r, "only-right.bin"), bytes);
         foreach (var root in roots) File.WriteAllText(Path.Join(root, "three-same.txt"), "same\n");
         var cells = new List<string>();
-        foreach (var mode in new[] { DirectoryComparisonMode.Content, DirectoryComparisonMode.Hash, DirectoryComparisonMode.TimeAndSize })
+        foreach (var compared in new[] { DirectoryComparisonMode.Content, DirectoryComparisonMode.Hash, DirectoryComparisonMode.TimeAndSize }.Select(mode => Compare(true, mode)))
         {
-            var compared = Compare(true, mode);
             cells.Add(string.Join(",", new[] { "only-left.txt", "only-middle.txt", "only-right.bin" }.Select(name => "[" + Cell(compared, name, "Differences") + "]")));
         }
         var threeContent = Compare(true, DirectoryComparisonMode.Content);

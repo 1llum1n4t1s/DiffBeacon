@@ -28,17 +28,35 @@ internal static class PlatformOcr
         throw new InvalidOperationException(ExternalOcr.Availability);
     }
 
-    private static async Task<string> RunExternalAsync(string command, string imagePath, CancellationToken cancellationToken)
+    /// <summary>画像パスは空白を含んでも1つの引数として渡す。</summary>
+    internal static System.Diagnostics.ProcessStartInfo CreateStartInfo(string command, string imagePath)
     {
-        var start = new System.Diagnostics.ProcessStartInfo(command, imagePath)
+        var start = new System.Diagnostics.ProcessStartInfo(command)
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
         };
-        using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("OCR コマンドを起動できません。");
-        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0) throw new InvalidOperationException("OCR コマンドが失敗しました。");
-        return output;
+        start.ArgumentList.Add(imagePath);
+        return start;
+    }
+
+    private static async Task<string> RunExternalAsync(string command, string imagePath, CancellationToken cancellationToken)
+    {
+        using var process = System.Diagnostics.Process.Start(CreateStartInfo(command, imagePath)) ?? throw new InvalidOperationException("OCR コマンドを起動できません。");
+        try
+        {
+            // 標準エラーも読み続けないと、出力が多いコマンドが書き込みで止まる。
+            var errors = process.StandardError.ReadToEndAsync(cancellationToken);
+            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            await errors;
+            if (process.ExitCode != 0) throw new InvalidOperationException("OCR コマンドが失敗しました。");
+            return output;
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            throw;
+        }
     }
 }
 

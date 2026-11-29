@@ -491,9 +491,8 @@ public sealed partial class ComparisonPane
         var line = _diffViews[side].LineNumberOfDisplay(_diffViews[side].View.TextArea.Caret.Line);
         if (line is not int current) return null;
         var fromLeft = side == _diffDisplay.PairLeft;
-        foreach (var row in diff.Rows)
+        foreach (var row in diff.Rows.Where(row => fromLeft ? row.LeftLineNumber == current : row.RightLineNumber == current))
         {
-            if (fromLeft ? row.LeftLineNumber != current : row.RightLineNumber != current) continue;
             var peer = fromLeft ? row.MovedLeftPeer : row.MovedRightPeer;
             return peer is int target ? (fromLeft ? _diffDisplay.PairRight : _diffDisplay.PairLeft, target) : null;
         }

@@ -241,6 +241,23 @@ internal static partial class HeadlessViewOptionsChecks
         var wrapTop = pane.DiffEditorTopDisplayLine(0);
         check("view word wrap keeps the same document line at the top of every pane", options.WordWrap && left.WordWrap && right.WordWrap
             && wrapTop > 1 && pane.DiffEditorTopDisplayLine(2) == wrapTop, $"top={wrapTop},{pane.DiffEditorTopDisplayLine(2)}");
+
+        // 折り返しの揃え用の空行が選択より上にあるとき、行コピーは違う行を書き換えない。
+        var wrapLeftText = "a\n" + new string('w', 600) + "\nc\nd\n";
+        Compare(pane, work, "wrapcopy", wrapLeftText, "a\nb\nY\nZ\n", pump);
+        window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+        var wrapFillers = pane.DiffEditorGhostLineCount(2);
+        var wrapSource = right.Document.Lines.First(line => right.Document.GetText(line.Offset, line.Length) == "Y");
+        pane.FocusDiffEditorRealLine(2, 0);
+        right.TextArea.Focus();
+        right.Select(wrapSource.Offset, wrapSource.Length);
+        Dispatcher.UIThread.RunJobs();
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.CopyLinesToLeft));
+        var wrapCopied = (pane.LeftEditor.Text ?? "").Split('\n');
+        check("view word wrap line copy does not rewrite another line",
+            wrapFillers > 0 && wrapCopied.Length > 3 && wrapCopied[3] == "d" && (wrapCopied[2] == "Y" || wrapCopied[2] == "c" && pane.FolderCopyStatusText.Contains("折り返し", StringComparison.Ordinal)),
+            $"fillers={wrapFillers} left={Escape(pane.LeftEditor.Text ?? "")} status={pane.FolderCopyStatusText}");
+        pane.DiscardChanges();
         Click(Option("view-wrap"));
 
         options.FontFamily = "Menlo";

@@ -29,7 +29,7 @@ internal static class HeadlessImageDragChecks
             // Unix のファイルモードは Windows に無いため、確認は osx-arm64 の CI だけで行い、Windows では結果を残さない（成功扱いにしない）。
             if (!OperatingSystem.IsWindows())
             {
-                using (var created = ImagePngStore.CreatePrivateTemporaryStream(privatePath))
+                using (ImagePngStore.CreatePrivateTemporaryStream(privatePath))
                     check("image private temporary file is 0600 before the first write", File.GetUnixFileMode(privatePath) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), File.GetUnixFileMode(privatePath).ToString());
                 File.Delete(privatePath);
             }

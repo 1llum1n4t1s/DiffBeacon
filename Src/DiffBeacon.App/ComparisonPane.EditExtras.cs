@@ -171,6 +171,9 @@ public sealed partial class ComparisonPane
         }
         var model = _diffDisplay;
         if (model.RowCount == 0 || editor.Document.LineCount < model.RowCount) { _status.Text = "表示と本文の行がそろっていないためコピーできません。"; return; }
+        // 折り返しの揃え用に足した空行（ゴースト行と同じ印）があると、文書の行番号が表示行とずれる。見分けられないので断る。
+        if (_diffViews[sourceSide].GhostLineNumbers().Count != model.LineNumbers[sourceSide].Count(number => number is null))
+        { _status.Text = "折り返しで表示行が増えているためコピーできません。折り返しを切ってからコピーしてください。"; return; }
         var sourceLines = DiffEditorSide.SplitLines(model.Texts[sourceSide]);
         var destinationLines = DiffEditorSide.SplitLines(TextEditor(destinationSide).Text ?? "");
         var output = new List<(string Content, string Ending)>();
