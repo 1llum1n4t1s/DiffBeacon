@@ -24,6 +24,16 @@ internal static class HeadlessImageDragChecks
         var raw = Frame(32, 24); var hashes = new Dictionary<string, string>();
         var sharedMenuResults = new List<(string Name, bool Passed, string Detail)>();
         SharedMenuBoundaryChecks();
+        {
+            var privatePath = Path.Join(folder, "private-temp.tmp");
+            if (OperatingSystem.IsWindows()) check("image private temporary file is owner-only at creation (skipped on Windows)", true, "skipped: Unix mode is checked on osx-arm64 CI");
+            else
+            {
+                using (var created = ImagePngStore.CreatePrivateTemporaryStream(privatePath))
+                    check("image private temporary file is 0600 before the first write", File.GetUnixFileMode(privatePath) == (UnixFileMode.UserRead | UnixFileMode.UserWrite), File.GetUnixFileMode(privatePath).ToString());
+                File.Delete(privatePath);
+            }
+        }
         string? recognizedPath = null;
         PlatformOcr.TestRecognize = (path, _, _) => { recognizedPath = path; return Task.FromResult("recognized-text"); };
         try

@@ -181,15 +181,6 @@ public static partial class SpecializedViews
             var target = ImagePngStore.ValidateTarget(output, ProtectedImagePaths());
             _outputGuard?.Invoke(target);
             var session = _editSession!; var frame = session.CaptureFrame(pane);
-            var pages = new List<ImageComparisonEngine.DecodedFrame>();
-            var snapshot = _snapshots![pane];
-            var currentPage = _numbers[pane];
-            if (ImagePngStore.IsTiffTarget(target) && snapshot.FrameCount > 1)
-            {
-                for (var page = 1; page <= snapshot.FrameCount; page++)
-                    pages.Add(page == currentPage ? frame : snapshot.Decode(page, token));
-            }
-            else pages.Add(frame);
             using var cancel = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
             CancelDisplayDrag(); _saveCancellation = cancel; _saving = true; UpdateNavigation();
             void Guard(string path)
@@ -200,15 +191,13 @@ public static partial class SpecializedViews
             }
             try
             {
-                var saved = pages.Count > 1
-                    ? await ImagePngStore.SavePagesAsync(target, pages, currentPage - 1, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard)
-                    : await ImagePngStore.SaveAsync(target, frame, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard);
+                var saved = await ImagePngStore.SaveAsync(target, frame, ProtectedImagePaths(), cancel.Token, ProtectedImagePaths, Guard);
                 if (_disposed) return;
                 // 保存中は編集・ページ変更を禁止し、成功したrevisionだけをcleanにする。
                 _snapshots![pane] = saved; _paths[pane] = target;
                 _savedPath?.Invoke(pane, target);
                 session.MarkSaved(pane);
-                _status.Text = UiText.Say(pages.Count > 1 ? "原画を多ページTIFFで保存しました。" : "原画を" + ImagePngStore.FormatName(target) + "で保存しました。");
+                _status.Text = UiText.Say("原画を" + ImagePngStore.FormatName(target) + "で保存しました。");
             }
             finally { _saving = false; _saveCancellation = null; if (!_disposed) UpdateNavigation(); }
         }
@@ -278,7 +267,7 @@ public static partial class SpecializedViews
                 var source = path;
                 if (_editSession?.IsModified(pane) == true)
                 {
-                    temporary = Path.Combine(Path.GetTempPath(), "DiffBeacon-ocr-" + Guid.NewGuid().ToString("N") + ".png");
+                    temporary = Path.Join(Path.GetTempPath(), "DiffBeacon-ocr-" + Guid.NewGuid().ToString("N") + ".png");
                     await ImagePngStore.SaveUnprotectedPngAsync(temporary, _editSession.CaptureFrame(pane), _lifetime.Token);
                     source = temporary;
                 }

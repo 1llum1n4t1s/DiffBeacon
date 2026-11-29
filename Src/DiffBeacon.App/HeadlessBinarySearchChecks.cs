@@ -31,6 +31,10 @@ internal static class HeadlessBinarySearchChecks
         check("binary html marks differing bytes and skips identical files", marked.Contains("<mark>01</mark>") && marked.Contains("<mark>09</mark>")
             && marked.Contains("00000000") && marked.Contains("差異 1 バイト") && same.Contains("差異 0 バイト") && same.Contains("差異はありません。") && !same.Contains("<mark>"),
             marked);
+        var unnamed2 = BinaryHtmlReport.Create(["", " "], [new byte[] { 1 }, new byte[] { 2 }], CancellationToken.None);
+        var unnamed3 = BinaryHtmlReport.Create(["", "", ""], [new byte[] { 1 }, new byte[] { 2 }, new byte[] { 3 }], CancellationToken.None);
+        check("binary html names two sides left/right and three left/middle/right", unnamed2.Contains("右 1") && !unnamed2.Contains("中央") && unnamed2.Contains("<th>右</th>")
+            && unnamed3.Contains("中央 1") && unnamed3.Contains("<th>中央</th>") && unnamed3.Contains("<th>右</th>"), unnamed2 + unnamed3);
         window.Width = 1280; window.Height = 850;
         var source = Blob(fixedBytes); var empty = Blob([]);
         foreach (var initial in window.SessionPanes) { panes.Add(initial); initial.IndependentTextInputParentDisposed += () => disposed++; }

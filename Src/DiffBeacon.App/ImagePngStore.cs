@@ -126,10 +126,10 @@ internal static class ImagePngStore
         var bytes = await Task.Run(() => EncodePng(frame, token), token);
         var directory = Path.GetDirectoryName(output) ?? throw new ArgumentException("一時 PNG のフォルダーがありません。");
         Directory.CreateDirectory(directory);
-        var temporary = Path.Combine(directory, "." + Path.GetFileName(output) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        var temporary = Path.Join(directory, "." + Path.GetFileName(output) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
-            await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65_536, FileOptions.Asynchronous))
+            await using (var stream = CreatePrivateTemporaryStream(temporary))
             {
                 await stream.WriteAsync(bytes, token);
                 await stream.FlushAsync(token);
@@ -142,21 +142,12 @@ internal static class ImagePngStore
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
 
-    /// <summary>複数ページを保存する。TIFF 以外は編集中のページだけをその形式で書く。</summary>
-    internal static async Task<ImageComparisonEngine.Snapshot> SavePagesAsync(string output, IReadOnlyList<ImageComparisonEngine.DecodedFrame> frames,
-        int editedIndex, IEnumerable<string> protectedPaths, CancellationToken token = default,
-        Func<IEnumerable<string>>? currentProtectedPaths = null, Action<string>? outputGuard = null)
+    /// <summary>一時ファイルを作成時から本人だけが読み書きできるモードで開く（Windows 以外）。</summary>
+    internal static FileStream CreatePrivateTemporaryStream(string path)
     {
-        if (frames.Count == 0 || editedIndex < 0 || editedIndex >= frames.Count) throw new ArgumentException("保存するページがありません。");
-        var target = ValidateTarget(output, protectedPaths);
-        if (!IsTiffTarget(target)) return await SaveAsync(target, frames[editedIndex], protectedPaths, token, currentProtectedPaths, outputGuard);
-        foreach (var frame in frames) ValidateFrame(frame);
-        token.ThrowIfCancellationRequested();
-        await Task.Yield();
-        var bytes = await Task.Run(() => EncodeTiff(frames, token), token);
-        var savedSnapshot = await ImageComparisonEngine.OpenBytesAsync(bytes, token);
-        await WriteAtomicAsync(target, bytes, protectedPaths, token, currentProtectedPaths, outputGuard);
-        return savedSnapshot;
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, Options = FileOptions.Asynchronous, BufferSize = 65_536 };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
     }
 
     /// <summary>1枚を拡張子の形式で符号化する。</summary>
@@ -227,7 +218,7 @@ internal static class ImagePngStore
         var minCodeSize = 2;
         while ((1 << minCodeSize) < Math.Max(colors.Count, 4)) minCodeSize++;
         var tableSize = 1 << minCodeSize;
-        var output = new MemoryStream();
+        using var output = new MemoryStream();
         output.Write("GIF89a"u8);
         Write16(output, frame.Width); Write16(output, frame.Height);
         output.WriteByte((byte)(0x80 | ((minCodeSize - 1) << 4) | (minCodeSize - 1)));
@@ -279,7 +270,12 @@ internal static class ImagePngStore
             }
         }
         Write(clear);
-        if (indices.Length == 0) { Write(end); if (count > 0) bits.Add((byte)buffer); return bits.ToArray(); }
+        if (indices.Length == 0)
+        {
+            Write(end);
+            if (count > 0) bits.Add((byte)buffer);
+            return bits.ToArray();
+        }
         var prefix = (int)indices[0];
         for (var i = 1; i < indices.Length; i++)
         {

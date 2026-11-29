@@ -51,10 +51,10 @@ internal static class BinaryHtmlReport
         for (var side = 0; side < sides.Count; side++)
         {
             if (side > 0) html.Append(" / ");
-            html.Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(names[side]) ? SideName(side) : names[side]));
-            html.Append(' ').Append(sides[side].Length.ToString()).Append(" バイト");
+            html.Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(names[side]) ? SideName(side, sides.Count) : names[side]));
+            html.Append(' ').Append(sides[side].Length).Append(" バイト");
         }
-        html.Append(" / 差異 ").Append(differenceCount.ToString()).Append(" バイト</p>");
+        html.Append(" / 差異 ").Append(differenceCount).Append(" バイト</p>");
         if (differenceCount == 0) html.Append("<p>差異はありません。</p>");
         else
         {
@@ -62,7 +62,7 @@ internal static class BinaryHtmlReport
             for (var side = 0; side < sides.Count; side++)
             {
                 html.Append("<th>");
-                html.Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(names[side]) ? SideName(side) : names[side]));
+                html.Append(WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(names[side]) ? SideName(side, sides.Count) : names[side]));
                 html.Append("</th>");
             }
             html.Append("</tr>");
@@ -118,5 +118,5 @@ internal static class BinaryHtmlReport
     }
 
     /// <summary>名前が空のときの側の名前。</summary>
-    private static string SideName(int side) => side switch { 0 => "左", 1 => "中央", _ => "右" };
+    internal static string SideName(int side, int count) => side switch { 0 => "左", 1 when count == 3 => "中央", _ => "右" };
 }
