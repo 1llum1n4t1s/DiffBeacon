@@ -51,6 +51,51 @@ public sealed partial class ComparisonPane
     // 差分セルの塗り分けに使う目印。行のある側か、行の無い側（本家の削除色）かを持つ。
     internal sealed record DiffCellTag(bool HasLine);
 
+    private Border? _displayFilterBar;
+    private readonly TextBox _displayFilterBox = new() { Name = "display-filter-text", PlaceholderText = "Line contains \"...\"" };
+
+    /// <summary>表示フィルターの入力欄が見えているか。</summary>
+    internal bool DisplayFilterBarVisible => _displayFilterBar?.IsVisible == true;
+
+    /// <summary>表示フィルターの入力欄を出す、または隠す。出すときはいまの式を欄へ戻す。</summary>
+    internal void SetDisplayFilterBarVisible(bool visible)
+    {
+        if (_displayFilterBar is null) return;
+        if (visible) _displayFilterBox.Text = _displayFilter;
+        _displayFilterBar.IsVisible = visible;
+        if (_owner is MainWindow window) window.SyncDisplayFilterMenu(visible);
+    }
+
+    /// <summary>入力欄の式を表示フィルターにする。Line contains 以外は行を隠さない。</summary>
+    internal void ApplyDisplayFilterFromBar()
+    {
+        _displayFilter = _displayFilterBox.Text ?? "";
+        ApplyDiffContext();
+        _status.Text = _displayFilter.Length == 0 ? "表示フィルターを外しました。"
+            : DisplayFilterPhrases().Count == 0 ? "表示フィルターは Line contains \"...\" だけを使います。"
+            : "表示フィルターを適用しました。";
+    }
+
+    /// <summary>本家の表示フィルターバー。既定では隠す。</summary>
+    private Border BuildDisplayFilterBar()
+    {
+        var apply = new Button { Name = "display-filter-apply", Content = "適用(_A)", Padding = new Thickness(9, 2), Margin = new Thickness(6, 0, 0, 0) };
+        apply.Click += (_, _) => ApplyDisplayFilterFromBar();
+        var row = new DockPanel { Margin = new Thickness(4, 2) };
+        DockPanel.SetDock(apply, Dock.Right);
+        row.Children.Add(apply);
+        row.Children.Add(_displayFilterBox);
+        return new Border
+        {
+            Name = "display-filter-bar",
+            IsVisible = false,
+            Background = WinMergeColors.FrameFace,
+            BorderBrush = WinMergeColors.FrameBorder,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = row,
+        };
+    }
+
     private Control BuildFileCompareView()
     {
         // 本家のファイル名の帯（CEditorFilePathBar）は、ペインごとにエディターの上へ置く（ComparisonPane.DiffEditors.cs）。
@@ -99,7 +144,51 @@ public sealed partial class ComparisonPane
                      "SystemControlHighlightListAccentHighBrush", "SystemControlHighlightListLowBrush", "SystemControlHighlightListMediumBrush" })
             DiffList.Resources[key] = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
         _locationPane.RowRequested += ScrollDiffListToRow;
-        return root;
+        if (_owner is MainWindow window) _locationPane.MoveCursorOnClick = window.MoveCursorOnClick;
+        _locationPane.ContextMenu = BuildLocationMenu();
+        var host = new DockPanel();
+        _displayFilterBar = BuildDisplayFilterBar();
+        DockPanel.SetDock(_displayFilterBar, Dock.Top);
+        host.Children.Add(_displayFilterBar);
+        host.Children.Add(root);
+        return host;
+    }
+
+    /// <summary>本家のロケーションペインの右クリック（IDR_POPUP_LOCATIONBAR）。</summary>
+    private ContextMenu BuildLocationMenu()
+    {
+        MenuItem Entry(string msgid, Action action)
+        {
+            var item = new MenuItem { Header = UiText.Menu(msgid), Tag = msgid };
+            item.Click += (_, _) => action();
+            return item;
+        }
+        var goToLine = Entry("G&o to Diff", () => _locationPane.RequestRowAt(_locationPane.LastPointerY));
+        var goTo = Entry("&Go to...\tCtrl+G", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoTo));
+        var definition = Entry("Go to &Definition\tF12", () => _ = ExecuteFrameCommandAsync(FrameCommand.GoToDefinition));
+        var moveCursor = new MenuItem { Header = UiText.Menu("Move Cursor on &Click"), Tag = "Move Cursor on &Click", ToggleType = MenuItemToggleType.CheckBox, IsChecked = _locationPane.MoveCursorOnClick };
+        moveCursor.Click += (_, _) => { if (_owner is MainWindow window) window.SetMoveCursorOnClick(moveCursor.IsChecked); };
+        var none = new MenuItem { Header = UiText.Menu("&No Moved Blocks"), Tag = "&No Moved Blocks", ToggleType = MenuItemToggleType.Radio };
+        var all = new MenuItem { Header = UiText.Menu("&All Moved Blocks"), Tag = "&All Moved Blocks", ToggleType = MenuItemToggleType.Radio };
+        none.Click += (_, _) => { if (_owner is MainWindow window) _ = window.SetDetectMovedBlocksAsync(false); };
+        all.Click += (_, _) => { if (_owner is MainWindow window) _ = window.SetDetectMovedBlocksAsync(true); };
+        var menu = new ContextMenu
+        {
+            Items = { goToLine, goTo, definition, new Separator(), moveCursor, new Separator(), none, all },
+        };
+        menu.Opening += (_, _) =>
+        {
+            var row = _locationPane.RowAt(_locationPane.LastPointerY);
+            int? line = row >= 0 && CurrentDiff is { } diff && row < diff.Rows.Count
+                ? diff.Rows[row].LeftLineNumber ?? diff.Rows[row].RightLineNumber : null;
+            goToLine.Header = line is int number ? UiText.Menu("G&o to Line %1").Replace("%1", number.ToString()) : UiText.Menu("G&o to Diff");
+            goToLine.IsEnabled = line is not null;
+            moveCursor.IsChecked = _locationPane.MoveCursorOnClick;
+            var detect = (_owner as MainWindow)?.DetectMovedBlocks == true;
+            none.IsChecked = !detect;
+            all.IsChecked = detect;
+        };
+        return menu;
     }
 
     private static TextBlock HeaderPathText(string name) => new()

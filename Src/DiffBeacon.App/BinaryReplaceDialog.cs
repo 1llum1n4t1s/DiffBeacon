@@ -19,8 +19,8 @@ internal sealed class BinaryReplaceDialog : Window
     internal CheckBox MatchCase { get; } = new() { Content = "大文字と小文字を区別する（区別しない場合はASCII A–Zだけ）" };
     internal CheckBox AsText { get; } = new() { Content = "置換値を文字列のまま使う（ANSI、バイトコードは解釈しない）" };
     internal CheckBox BigEndian { get; } = new() { Content = "数値バイトコードをbig-endianにする" };
-    internal Button FindNext { get; } = new() { Content = "次を検索" };
-    internal Button FindPrevious { get; } = new() { Content = "前を検索" };
+    internal Button FindNext { get; } = new() { Content = UiText.Phrase("&Find Next") };
+    internal Button FindPrevious { get; } = new() { Content = UiText.Phrase("Find &Prev") };
     internal Button ReplaceSelection { get; } = new() { Content = "選択範囲を置換" };
     internal Button ReplaceFollowing { get; } = new() { Content = "前方を全置換" };
     internal Button ReplacePrevious { get; } = new() { Content = "後方を全置換" };
@@ -90,8 +90,11 @@ internal sealed class BinaryReplaceDialog : Window
     private async Task ExecuteAsync(BinaryReplaceAction action)
     {
         _busy = true; RefreshState(); Status.Text = "処理中… 閉じる／取消で中断できます。";
+        // 置換が呼び出し元へ戻る前に終わっても、同じ操作中の再クリックを別の置換にしない。
+        await Task.Yield();
         try
         {
+            if (_closed) return;
             var request = new BinaryReplaceRequest(FindText.Text ?? "", ReplacementText.Text ?? "", MatchCase.IsChecked == true,
                 AsText.IsChecked == true, BigEndian.IsChecked == true, SavedPattern.IsChecked == true);
             var result = await _execute(request, action, _lifetime.Token);

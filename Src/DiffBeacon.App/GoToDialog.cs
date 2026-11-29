@@ -22,20 +22,20 @@ internal sealed class GoToDialog : Window
     private readonly int _lastDifference;
     internal TextBox Number { get; } = new() { Name = "GoToNumber", Width = 110 };
     internal TextBlock Range { get; } = new() { Name = "GoToRange", VerticalAlignment = VerticalAlignment.Center, MinWidth = 90 };
-    internal RadioButton Left { get; } = new() { Content = "左側(_L)", GroupName = "GoToFile", Name = "GoToLeft" };
-    internal RadioButton Middle { get; } = new() { Content = "中央(_M)", GroupName = "GoToFile", Name = "GoToMiddle" };
-    internal RadioButton Right { get; } = new() { Content = "右側(_R)", GroupName = "GoToFile", Name = "GoToRight" };
-    internal RadioButton Line { get; } = new() { Content = "行(_N)", GroupName = "GoToWhat", Name = "GoToLine" };
-    internal RadioButton Difference { get; } = new() { Content = "差異(_D)", GroupName = "GoToWhat", Name = "GoToDifference" };
-    internal Button GoButton { get; } = new() { Content = "移動(_G)", Name = "GoToOk", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button CancelButton { get; } = new() { Content = "キャンセル", Name = "GoToCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal RadioButton Left { get; } = new() { Content = UiText.Menu("&Left"), GroupName = "GoToFile", Name = "GoToLeft" };
+    internal RadioButton Middle { get; } = new() { Content = UiText.Menu("&Middle"), GroupName = "GoToFile", Name = "GoToMiddle" };
+    internal RadioButton Right { get; } = new() { Content = UiText.Menu("&Right"), GroupName = "GoToFile", Name = "GoToRight" };
+    internal RadioButton Line { get; } = new() { Content = UiText.Menu("Li&ne"), GroupName = "GoToWhat", Name = "GoToLine" };
+    internal RadioButton Difference { get; } = new() { Content = UiText.Menu("&Difference"), GroupName = "GoToWhat", Name = "GoToDifference" };
+    internal Button GoButton { get; } = new() { Content = UiText.Menu("&Go to"), Name = "GoToOk", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "GoToCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
 
     /// <param name="lastLines">各側（左・中央・右）の最後の行番号。表示していない側は -1。</param>
     /// <param name="lastDifference">差異の数。</param>
     internal GoToDialog(int[] lastLines, int lastDifference, int side, int line)
     {
         _lastLines = lastLines; _lastDifference = lastDifference;
-        Title = "移動"; SizeToContent = SizeToContent.WidthAndHeight; CanResize = false; ShowInTaskbar = false;
+        Title = UiText.Phrase("Go to"); SizeToContent = SizeToContent.WidthAndHeight; CanResize = false; ShowInTaskbar = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Middle.IsEnabled = lastLines[1] > 0;
         Difference.IsEnabled = lastDifference > 0;
@@ -44,10 +44,10 @@ internal sealed class GoToDialog : Window
         Number.Text = line.ToString(CultureInfo.InvariantCulture);
 
         var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        top.Children.Add(new Label { Content = "番号(_O):", Target = Number, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0) });
+        top.Children.Add(new Label { Content = UiText.Menu("G&o to:"), Target = Number, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0) });
         top.Children.Add(Range); top.Children.Add(Number);
-        var files = Group("ファイル", Left, Middle, Right);
-        var what = Group("移動種別", Line, Difference);
+        var files = Group(UiText.Phrase("File"), Left, Middle, Right);
+        var what = Group(UiText.Phrase("Go to what"), Line, Difference);
         var buttons = new StackPanel { Spacing = 6, Width = 100, VerticalAlignment = VerticalAlignment.Bottom };
         buttons.Children.Add(GoButton); buttons.Children.Add(CancelButton);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };

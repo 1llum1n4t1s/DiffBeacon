@@ -123,6 +123,7 @@ internal static class HeadlessFindReplaceChecks
             var replace = shown;
             check("find Ctrl+H opens the replace dialog without a selection scope", replace is { ReplaceMode: true, Title: "置換" } && !replace.ScopeSelection.IsEnabled
                 && replace.ScopeWholeFile.IsChecked == true, $"{replace?.Title} {replace?.ScopeSelection.IsEnabled}");
+            check("find replace dialog scope heading is the catalog phrase in Japanese", replace?.ScopeTitle.Text == "範囲", replace?.ScopeTitle.Text ?? "null");
             if (replace is null) return;
             replace.FindText.Text = "alpha"; replace.ReplaceText.Text = "beta"; Dispatcher.UIThread.RunJobs();
             SaveDialog(replace, artifactOutput, "replace-dialog.png");
@@ -143,6 +144,19 @@ internal static class HeadlessFindReplaceChecks
             check("find one undo per replace and replace all, then redo", undoAll == afterOne && undoOne == rightOriginal && pane.RightEditor.Text == afterAll,
                 $"{Escape(undoAll)} | {Escape(undoOne)} | {Escape(pane.RightEditor.Text)}");
             replace.Close(); Dispatcher.UIThread.RunJobs();
+
+            // 言語を英語にすると、置換ダイアログの範囲の見出しもカタログの英語になり、日本語へ戻すと「範囲」へ戻る。
+            window.ApplyUiLanguage("English");
+            shown = null; Caret(pane, 2, 0);
+            Press(window, right, Key.H, KeyModifiers.Control);
+            var englishScope = shown?.ScopeTitle.Text;
+            shown?.Close(); Dispatcher.UIThread.RunJobs();
+            window.ApplyUiLanguage("Japanese");
+            shown = null; Caret(pane, 2, 0);
+            Press(window, right, Key.H, KeyModifiers.Control);
+            var japaneseScope = shown?.ScopeTitle.Text;
+            shown?.Close(); Dispatcher.UIThread.RunJobs();
+            check("find replace dialog scope heading follows the UI language", englishScope == "Replace in" && japaneseScope == "範囲", $"{englishScope} / {japaneseScope}");
 
             // 読取り専用の側は置換ダイアログを開かず、本文を変えない。
             pane.RightEditor.IsReadOnly = true; Dispatcher.UIThread.RunJobs(); shown = null; Caret(pane, 2, 0);

@@ -98,6 +98,8 @@ public static partial class SpecializedViews
             AddEditButton(panel, "ImageCancelEdit", "中止", "cancel", () => { _operationCancellation?.Cancel(); _saveCancellation?.Cancel(); CancelDisplayDrag(); CancelRectangleInteraction(); return Task.CompletedTask; });
             AddRectangleControls(panel);
             AddEditButton(panel, "ImageSavePng", "PNG/TIFFで別名保存…", "save", PickImageAsync);
+            AddEditButton(panel, "ImageOcr", "文字認識", "ocr", RecognizeChosenAsync);
+            panel.Children.Add(CreateOcrCommandBox());
             return panel;
         }
 
@@ -195,7 +197,7 @@ public static partial class SpecializedViews
                 _snapshots![pane] = saved; _paths[pane] = target;
                 _savedPath?.Invoke(pane, target);
                 session.MarkSaved(pane);
-                _status.Text = UiText.Say(IsTiffOutput(target) ? "原画を単ページTIFFで保存しました。" : "原画をPNGで保存しました。");
+                _status.Text = UiText.Say("原画を" + ImagePngStore.FormatName(target) + "で保存しました。");
             }
             finally { _saving = false; _saveCancellation = null; if (!_disposed) UpdateNavigation(); }
         }
@@ -205,16 +207,88 @@ public static partial class SpecializedViews
             RequireEditing(); var top = TopLevel.GetTopLevel(this); if (top is null) return;
             var pane = _editPane.SelectedIndex;
             if (pane < 0 || pane >= _paths.Length) return;
-            var pngType = new FilePickerFileType("PNG") { Patterns = ["*.png"] };
-            var tiffType = new FilePickerFileType("TIFF") { Patterns = ["*.tif", "*.tiff"] };
+            var choices = new[]
+            {
+                new FilePickerFileType("PNG") { Patterns = ["*.png"] },
+                new FilePickerFileType("JPEG") { Patterns = ["*.jpg", "*.jpeg"] },
+                new FilePickerFileType("WebP") { Patterns = ["*.webp"] },
+                new FilePickerFileType("GIF") { Patterns = ["*.gif"] },
+                new FilePickerFileType("BMP") { Patterns = ["*.bmp"] },
+                new FilePickerFileType("TIFF") { Patterns = ["*.tif", "*.tiff"] },
+            };
+            var sourceExtension = Path.GetExtension(_paths[pane]);
+            var suggestedType = choices.FirstOrDefault(choice => choice.Patterns?.Any(pattern => pattern.EndsWith(sourceExtension, StringComparison.OrdinalIgnoreCase)) == true) ?? choices[0];
+            var extension = suggestedType == choices[0] && !sourceExtension.Equals(".png", StringComparison.OrdinalIgnoreCase) ? ".png" : sourceExtension;
+            if (string.IsNullOrEmpty(extension)) extension = ".png";
             var file = await top.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = "原画を別名保存", SuggestedFileName = Path.GetFileNameWithoutExtension(_paths[pane]) + "-edited.png",
-                DefaultExtension = "png", SuggestedFileType = pngType, FileTypeChoices = [pngType, tiffType],
+                Title = "原画を別名保存", SuggestedFileName = Path.GetFileNameWithoutExtension(_paths[pane]) + "-edited" + extension,
+                DefaultExtension = extension.TrimStart('.'), SuggestedFileType = suggestedType, FileTypeChoices = choices,
                 ShowOverwritePrompt = true
             });
             if (file is null) return;
             await SaveToAsync(pane, file.TryGetLocalPath() ?? throw new IOException("ローカルの保存先を選択してください。"));
+        }
+
+        /// <summary>文字認識へ渡す外部コマンドの欄。空ならプロセス内の実装だけを使う。</summary>
+        private TextBox CreateOcrCommandBox()
+        {
+            var box = new TextBox { Name = "image-ocr-command", PlaceholderText = "外部 OCR コマンド", MinWidth = 180 };
+            var syncing = false;
+            void Load()
+            {
+                if (TopLevel.GetTopLevel(this) is not MainWindow window) return;
+                syncing = true;
+                box.Text = window.OcrCommand;
+                syncing = false;
+            }
+            box.AttachedToVisualTree += (_, _) => Load();
+            box.TextChanged += (_, _) =>
+            {
+                if (syncing || TopLevel.GetTopLevel(this) is not MainWindow window) return;
+                window.OcrCommand = box.Text ?? "";
+            };
+            return box;
+        }
+
+        /// <summary>今選んでいる側を文字認識し、結果を状態欄と出力ペインへ出す。未保存の画素は一時 PNG から読む。</summary>
+        private async Task RecognizeChosenAsync()
+        {
+            RequireEditing();
+            var pane = _editPane.SelectedIndex;
+            if (pane < 0 || pane >= _paths.Length || string.IsNullOrWhiteSpace(_paths[pane]) || !File.Exists(_paths[pane]))
+                throw new InvalidOperationException("文字認識する画像ファイルがありません。");
+            var path = _paths[pane];
+            var generation = _generation;
+            var command = (TopLevel.GetTopLevel(this) as MainWindow)?.OcrCommand;
+            string? temporary = null;
+            try
+            {
+                var source = path;
+                if (_editSession?.IsModified(pane) == true)
+                {
+                    temporary = Path.Join(Path.GetTempPath(), "DiffBeacon-ocr-" + Guid.NewGuid().ToString("N") + ".png");
+                    await ImagePngStore.SaveUnprotectedPngAsync(temporary, _editSession.CaptureFrame(pane), _lifetime.Token);
+                    source = temporary;
+                }
+                var text = await PlatformOcr.RecognizeAsync(source, string.IsNullOrWhiteSpace(command) ? null : command, _lifetime.Token);
+                if (_disposed || generation != _generation || pane >= _paths.Length || !string.Equals(_paths[pane], path, StringComparison.Ordinal)) return;
+                var flat = text.Replace("\r", " ").Replace("\n", " ");
+                _status.Text = "文字認識: " + flat;
+                if (TopLevel.GetTopLevel(this) is MainWindow window) window.AppendOutput(flat);
+            }
+            finally
+            {
+                if (temporary is not null)
+                {
+                    try { if (File.Exists(temporary)) File.Delete(temporary); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        if (!_disposed && TopLevel.GetTopLevel(this) is MainWindow window)
+                            window.AppendOutput("文字認識の一時画像を消せませんでした: " + temporary + " (" + error.Message + ")");
+                    }
+                }
+            }
         }
 
         private static bool IsTiffOutput(string path) => ImagePngStore.IsTiffTarget(path);
@@ -237,6 +311,7 @@ public static partial class SpecializedViews
                     "undo" => ready && _editSession!.CanUndo,
                     "redo" => ready && _editSession!.CanRedo,
                     "save" => ready && canWrite && _paths.Length == _counts.Length,
+                    "ocr" => ready && pane >= 0 && pane < _paths.Length && _paths[pane].Length > 0,
                     "rectangle-select" => RectangleReady,
                     "rectangle-copy" => RectangleReady && RectangleSelection(pane) is not null,
                     "rectangle-cut" or "rectangle-delete" => RectangleReady && canWrite && RectangleSelection(pane) is not null,

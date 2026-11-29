@@ -104,6 +104,7 @@ public sealed partial class ComparisonPane
             // どのペインで押しても全ペイン共有の履歴を操作する（本家と同じ）。AvaloniaEdit の固定のキーより先に受け取る。
             side.View.TextArea.AddHandler(InputElement.KeyDownEvent, (_, args) =>
             {
+                if (args.Handled) return;
                 if (Application.Current?.PlatformSettings?.HotkeyConfiguration is not { } hotkeys) return;
                 if (hotkeys.Undo.Any(gesture => gesture.Matches(args))) { UndoText(); args.Handled = true; }
                 else if (hotkeys.Redo.Any(gesture => gesture.Matches(args))) { RedoText(); args.Handled = true; }
@@ -179,6 +180,7 @@ public sealed partial class ComparisonPane
         ApplyDiffContext();
         AlignWrappedLines();
         SyncDiffEditorScroll(_leftDiffView);
+        UpdateSelectedDiffCopyMenu();
     }
 
     /// <summary>
@@ -358,6 +360,13 @@ public sealed partial class ComparisonPane
     }
 
     /// <summary>テストと本番の共通入口。待機中の再比較をすぐ実行する。</summary>
+    /// <summary>移動ブロックの切替のあと、いまの本文を比較し直す。</summary>
+    internal Task RescanTextAsync()
+    {
+        if (CurrentDiff is null) return Task.CompletedTask;
+        return GuardAsync(RecompareAfterDiffEditAsync);
+    }
+
     internal Task FlushDiffEditRecompareAsync()
     {
         if (_diffEditTimer?.IsEnabled != true) return Task.CompletedTask;
@@ -544,8 +553,26 @@ public sealed partial class ComparisonPane
         var ghost = ghosts.Contains(number);
         if (!_diffDisplay.Difference[row] && !ghost) return null;
         var inSelected = selected is { } range && row >= range.Start && row <= range.End;
+        if (MovedBrush(side, row, ghost, inSelected) is { } moved) return moved;
         return !ghost ? inSelected ? WinMergeColors.SelectedDifference : WinMergeColors.Difference
             : inSelected ? WinMergeColors.SelectedDifferenceDeleted : WinMergeColors.DifferenceDeleted;
+    }
+
+    /// <summary>移動行は本家の移動色。相手が空の側は移動の削除色。検出していない行は null。</summary>
+    private IBrush? MovedBrush(DiffEditorSide side, int row, bool ghost, bool inSelected)
+    {
+        if (CurrentDiff is not { } diff) return null;
+        var source = _diffDisplay.TwoWayRowOf(row);
+        if (source < 0 || source >= diff.Rows.Count) return null;
+        var diffRow = diff.Rows[source];
+        if (side.SourceSide != _diffDisplay.PairLeft && side.SourceSide != _diffDisplay.PairRight) return null;
+        var onLeft = side.SourceSide == _diffDisplay.PairLeft;
+        var realPeer = onLeft ? diffRow.MovedLeftPeer : diffRow.MovedRightPeer;
+        var otherPeer = onLeft ? diffRow.MovedRightPeer : diffRow.MovedLeftPeer;
+        if ((ghost ? otherPeer : realPeer) is null) return null;
+        return ghost
+            ? inSelected ? WinMergeColors.SelectedMovedBlockDeleted : WinMergeColors.MovedBlockDeleted
+            : inSelected ? WinMergeColors.SelectedMovedBlock : WinMergeColors.MovedBlock;
     }
 
     /// <summary>表示の行の行内差分（比較している二側だけ。比較結果の行の範囲をその行の文字へ当てる）。</summary>
@@ -572,6 +599,18 @@ public sealed partial class ComparisonPane
             for (var number = 1; number <= side.View.Document.LineCount; number++)
                 if (BrushForLine(side, number, ghosts, selected) is ISolidColorBrush brush) colors.Add(brush.Color);
         }
+        return colors.ToArray();
+    }
+
+    /// <summary>headless検証用: その側のエディターの全行に塗っている背景色（重複なし）。</summary>
+    internal IReadOnlyList<Color> DiffEditorSideLineColors(int side)
+    {
+        var colors = new HashSet<Color>();
+        var selected = SelectedDisplayRange();
+        var view = _diffViews[side];
+        var ghosts = view.GhostLineNumbers();
+        for (var number = 1; number <= view.View.Document.LineCount; number++)
+            if (BrushForLine(view, number, ghosts, selected) is ISolidColorBrush brush) colors.Add(brush.Color);
         return colors.ToArray();
     }
 
@@ -683,6 +722,9 @@ public sealed partial class ComparisonPane
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             };
             View.Options.EnableHyperlinks = false; View.Options.EnableEmailHyperlinks = false;
+            View.Options.EnableRectangularSelection = true;
+            MarkerColorizer = new TextMarkerColorizer();
+            View.TextArea.TextView.LineTransformers.Add(MarkerColorizer);
             View.Options.AllowScrollBelowDocument = false;
             // エディター自身の履歴は使わない（全ペイン共有の履歴を ComparisonPane が持つ）。組込みのキー・コマンドで戻らないよう容量を0にする。
             View.Document.UndoStack.SizeLimit = 0;
@@ -700,6 +742,9 @@ public sealed partial class ComparisonPane
             View.TextArea.LeftMargins.Insert(1, MarginSeparator);
             Ruler = new ColumnRuler(View);
         }
+
+        /// <summary>選択した印の文字列を、その側の本文で塗る。</summary>
+        internal TextMarkerColorizer MarkerColorizer { get; }
 
         /// <summary>本家の上マージン（列のルーラー）。既定では隠す。</summary>
         internal ColumnRuler Ruler { get; }

@@ -3,7 +3,7 @@ namespace DiffBeacon.Core;
 public static partial class DirectoryComparer
 {
     private sealed record ThreeWayContent(bool MiddleLeftEqual, bool MiddleRightEqual, bool LeftRightEqual,
-        bool HasSignificantDifferences);
+        bool HasSignificantDifferences, bool IsBinary, int SignificantCount, int IgnoredCount);
 
     private static async Task<ThreeWayContent> CompareThreeWayContentAsync(DirectorySideSnapshot? left,
         DirectorySideSnapshot? middle, DirectorySideSnapshot? right, ComparisonOptions? options,
@@ -47,7 +47,7 @@ public static partial class DirectoryComparer
             var ml = EqualBytes(bytes[1], bytes[0], token);
             var mr = EqualBytes(bytes[1], bytes[2], token);
             var lr = EqualBytes(bytes[0], bytes[2], token);
-            return new(ml, mr, lr, !ml || !mr);
+            return new(ml, mr, lr, !ml || !mr, true, CountBinaryRanges(bytes, token), 0);
         }
         // 不在は空本文としてFullへ渡す。存在補正は呼び出し元で全体statusだけに適用する。
         var documents = new TextDocument?[3];
@@ -64,7 +64,37 @@ public static partial class DirectoryComparer
                 rightEncodingName: documents[2]?.EncodingName), options, token);
         if (result.LineFallback)
             throw new InvalidDataException("三者Full比較の共有作業上限で厳密比較を完了できませんでした: " + result.LineFallbackReason);
-        return new(result.MiddleLeftEqual, result.MiddleRightEqual, result.LeftRightEqual, result.HasSignificantDifferences);
+        return new(result.MiddleLeftEqual, result.MiddleRightEqual, result.LeftRightEqual, result.HasSignificantDifferences, false,
+            result.SignificantCount, result.IgnoredCount);
+    }
+
+    /// <summary>
+    /// 三者のバイト列（不在側は空）で、3つすべてが同じ値ではない連続区間の数。共通長を超える末尾は別の1範囲。
+    /// 二者だけなら <see cref="BinaryDiffer.Compare"/> と同じ数え方で、上限は 65,536 範囲。
+    /// </summary>
+    private static int CountBinaryRanges(byte[][] bytes, CancellationToken token)
+    {
+        const int maximumRanges = 65_536;
+        var common = bytes.Min(data => data.Length);
+        var longest = bytes.Max(data => data.Length);
+        var ranges = 0;
+        var index = 0;
+        while (index < common)
+        {
+            if ((index & 0xffff) == 0) token.ThrowIfCancellationRequested();
+            if (SameAt(bytes, index)) { index++; continue; }
+            if (++ranges == maximumRanges) return ranges;
+            while (index < common && !SameAt(bytes, index)) index++;
+        }
+        return longest > common ? ranges + 1 : ranges;
+    }
+
+    private static bool SameAt(byte[][] bytes, int index)
+    {
+        var value = bytes[0][index];
+        for (var side = 1; side < bytes.Length; side++)
+            if (bytes[side][index] != value) return false;
+        return true;
     }
 
     private static bool EqualBytes(byte[] first, byte[] second, CancellationToken token)

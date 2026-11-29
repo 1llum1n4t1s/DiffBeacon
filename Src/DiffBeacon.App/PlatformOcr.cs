@@ -8,11 +8,15 @@ namespace DiffBeacon.App;
 /// </summary>
 internal static class PlatformOcr
 {
+    /// <summary>自己検証が、プロセスを起動せず画像ビューの経路を通すために使う。通常は null。</summary>
+    internal static Func<string, string?, CancellationToken, Task<string>>? TestRecognize { get; set; }
+
     /// <summary>認識する。プラットフォームの実装が無ければ外部コマンド、それも無ければ理由を出して失敗する。</summary>
     internal static async Task<string> RecognizeAsync(string imagePath, string? externalCommand, CancellationToken cancellationToken)
     {
+        if (TestRecognize is not null) return await TestRecognize(imagePath, externalCommand, cancellationToken);
 #if DIFFBEACON_WINDOWS_OCR
-        var windows = await WindowsMediaOcr.TryRecognizeAsync(imagePath);
+        var windows = await WindowsMediaOcr.TryRecognizeAsync(imagePath, cancellationToken);
         if (windows is not null) return windows;
 #endif
         if (OperatingSystem.IsMacOS() && MacIntegration.TryRecognize(imagePath, out var text, out _)) return text;
@@ -24,17 +28,40 @@ internal static class PlatformOcr
         throw new InvalidOperationException(ExternalOcr.Availability);
     }
 
-    private static async Task<string> RunExternalAsync(string command, string imagePath, CancellationToken cancellationToken)
+    /// <summary>画像パスは空白を含んでも1つの引数として渡す。</summary>
+    internal static System.Diagnostics.ProcessStartInfo CreateStartInfo(string command, string imagePath)
     {
-        var start = new System.Diagnostics.ProcessStartInfo(command, imagePath)
+        var start = new System.Diagnostics.ProcessStartInfo(command)
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
         };
-        using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException("OCR コマンドを起動できません。");
-        var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-        if (process.ExitCode != 0) throw new InvalidOperationException("OCR コマンドが失敗しました。");
-        return output;
+        start.ArgumentList.Add(imagePath);
+        return start;
+    }
+
+    private static async Task<string> RunExternalAsync(string command, string imagePath, CancellationToken cancellationToken)
+    {
+        using var process = System.Diagnostics.Process.Start(CreateStartInfo(command, imagePath)) ?? throw new InvalidOperationException("OCR コマンドを起動できません。");
+        try
+        {
+            // 標準エラーも読み続けないと、出力が多いコマンドが書き込みで止まる。
+            var errors = process.StandardError.ReadToEndAsync(cancellationToken);
+            var output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            await errors;
+            if (process.ExitCode != 0) throw new InvalidOperationException("OCR コマンドが失敗しました。");
+            return output;
+        }
+        catch (OperationCanceledException)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException)
+            {
+                // 終了済み・子孫を止められない場合も、呼び出し元へはキャンセルとして返す。
+                System.Diagnostics.Debug.WriteLine(e.Message);
+            }
+            throw;
+        }
     }
 }
 
@@ -111,8 +138,9 @@ internal static class MacIntegration
 /// <summary>Windows.Media.Ocr。言語パックが無いときは null。</summary>
 internal static class WindowsMediaOcr
 {
-    internal static async Task<string?> TryRecognizeAsync(string imagePath)
+    internal static async Task<string?> TryRecognizeAsync(string imagePath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var engine = Windows.Media.Ocr.OcrEngine.TryCreateFromUserProfileLanguages();
         if (engine is null) return null;
         var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(imagePath);
@@ -120,6 +148,7 @@ internal static class WindowsMediaOcr
         var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(stream);
         var bitmap = await decoder.GetSoftwareBitmapAsync();
         var result = await engine.RecognizeAsync(bitmap);
+        cancellationToken.ThrowIfCancellationRequested();
         return result.Text;
     }
 }

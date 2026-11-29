@@ -24,6 +24,10 @@ public sealed partial class ComparisonPane
     private double[]? _folderResizeStart;
     private int _folderResizeIndex;
     private double _folderResizeOrigin;
+    private bool _folderColumnDragging;
+    private bool _folderColumnDragMoved;
+    private int _folderDragIndex = -1;
+    private double _folderDragOriginX;
 
     internal string? FolderSortColumnName => FolderState.SortColumn?.ToString();
     internal bool FolderSortDescending => FolderState.SortDescending;
@@ -94,12 +98,17 @@ public sealed partial class ComparisonPane
         FolderColumn.LeftDate => FolderSortValue.OfTime(entry.LeftState?.LastWriteTimeUtc),
         FolderColumn.MiddleDate => FolderSortValue.OfTime(entry.MiddleState?.LastWriteTimeUtc),
         FolderColumn.RightDate => FolderSortValue.OfTime(entry.RightState?.LastWriteTimeUtc),
+        FolderColumn.LeftCreated => FolderSortValue.OfTime(entry.LeftState?.CreationTimeUtc),
+        FolderColumn.MiddleCreated => FolderSortValue.OfTime(entry.MiddleState?.CreationTimeUtc),
+        FolderColumn.RightCreated => FolderSortValue.OfTime(entry.RightState?.CreationTimeUtc),
         FolderColumn.LeftSize or FolderColumn.LeftSizeShort => FolderSortValue.OfNumber(FolderFileSize(entry.LeftState)),
         FolderColumn.MiddleSize or FolderColumn.MiddleSizeShort => FolderSortValue.OfNumber(FolderFileSize(entry.MiddleState)),
         FolderColumn.RightSize or FolderColumn.RightSizeShort => FolderSortValue.OfNumber(FolderFileSize(entry.RightState)),
         FolderColumn.LeftAttributes => FolderSortValue.OfNumber(entry.LeftState is { } left ? FolderColumnCatalog.AttributeKey(left.Attributes) : null),
         FolderColumn.MiddleAttributes => FolderSortValue.OfNumber(entry.MiddleState is { } middle ? FolderColumnCatalog.AttributeKey(middle.Attributes) : null),
         FolderColumn.RightAttributes => FolderSortValue.OfNumber(entry.RightState is { } right ? FolderColumnCatalog.AttributeKey(right.Attributes) : null),
+        FolderColumn.Differences => FolderSortValue.OfNumber(entry.DifferenceCount),
+        FolderColumn.IgnoredDiff => FolderSortValue.OfNumber(entry.IgnoredDifferenceCount),
         FolderColumn.Newer => FolderSortValue.OfOrdinal(FolderCellValue(entry, column)),
         FolderColumn.ResultAbbr => FolderSortValue.OfText(FolderCellValue(entry, FolderColumn.Result)),
         _ => FolderSortValue.OfText(FolderCellValue(entry, column)),
@@ -163,9 +172,39 @@ public sealed partial class ComparisonPane
             Child = content, Name = "folder-header-" + columns[index].Column,
         };
         var column = columns[index].Column;
+        cell.PointerPressed += (_, args) =>
+        {
+            if (!args.GetCurrentPoint(cell).Properties.IsLeftButtonPressed) return;
+            if (args.Source is Control source && source.Name is not null && source.Name.StartsWith("folder-grip-", StringComparison.Ordinal)) return;
+            _folderDragIndex = index;
+            _folderDragOriginX = args.GetPosition(_folderColumnHeader).X;
+            _folderColumnDragMoved = false;
+            _folderColumnDragging = true;
+            args.Pointer.Capture(cell);
+        };
+        cell.PointerMoved += (_, args) =>
+        {
+            if (!_folderColumnDragging || _folderDragIndex != index) return;
+            if (Math.Abs(args.GetPosition(_folderColumnHeader).X - _folderDragOriginX) > 6) _folderColumnDragMoved = true;
+        };
         cell.PointerReleased += (_, args) =>
         {
-            if (args.InitialPressMouseButton == MouseButton.Left && !_folderResizing) SortFolderBy(column.ToString());
+            if (_folderColumnDragging && _folderDragIndex == index)
+            {
+                var moved = _folderColumnDragMoved;
+                var from = _folderDragIndex;
+                _folderColumnDragging = false;
+                _folderDragIndex = -1;
+                args.Pointer.Capture(null);
+                if (moved)
+                {
+                    var target = FolderHeaderIndexAt(args.GetPosition(_folderColumnHeader).X);
+                    if (target >= 0 && target != from) MoveFolderColumn(from, target);
+                    args.Handled = true;
+                    return;
+                }
+            }
+            if (args.InitialPressMouseButton == MouseButton.Left && !_folderResizing && !_folderColumnDragMoved) SortFolderBy(column.ToString());
         };
         // 最後の列の右にはドラッグできる隣接列が無いので、つかみは置かない。
         if (index < columns.Length - 1)
@@ -182,6 +221,30 @@ public sealed partial class ComparisonPane
             content.Children.Add(grip);
         }
         return cell;
+    }
+
+    /// <summary>見出しをドラッグした列を、離した位置の列と入れ替える。</summary>
+    internal bool MoveFolderColumn(int from, int to)
+    {
+        var threeWay = _directoryComparison?.IsThreeWay == true;
+        var columns = FolderStateFor(threeWay).Columns.ToList();
+        if (from < 0 || to < 0 || from >= columns.Count || to >= columns.Count || from == to) return false;
+        var moving = columns[from];
+        columns.RemoveAt(from);
+        columns.Insert(to, moving);
+        return ApplyFolderColumnChoice(threeWay, columns.ToArray(), reset: false);
+    }
+
+    /// <summary>見出しの横位置から、その下にある列の番号を返す。</summary>
+    private int FolderHeaderIndexAt(double x)
+    {
+        var cursor = 0d;
+        for (var index = 0; index < _folderColumnHeader.ColumnDefinitions.Count; index++)
+        {
+            cursor += Math.Max(0, _folderColumnHeader.ColumnDefinitions[index].ActualWidth);
+            if (x < cursor) return index;
+        }
+        return _folderColumnHeader.ColumnDefinitions.Count - 1;
     }
 
     private void BeginFolderResize(Control grip, PointerPressedEventArgs args, int index)

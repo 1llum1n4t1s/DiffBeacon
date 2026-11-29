@@ -51,7 +51,7 @@ internal static partial class HeadlessFolderCopyChecks
                     if (name == "readonly-revert") { Settings(pane, true); Settings(pane, false); }
                     else if (name == "input-revert") { pane.LeftPath.Text = right; pane.LeftPath.Text = left; }
                     else if (name == "mode-revert") { var mode = pane.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Items.Cast<object>().Any(v => Equals(v, "フォルダー"))); var prior = mode.SelectedIndex; mode.SelectedIndex = 0; mode.SelectedIndex = prior; }
-                    else if (name == "setting-revert") { var box = pane.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "大文字小文字を無視")); box.IsChecked = true; box.IsChecked = false; }
+                    else if (name == "setting-revert") { var box = pane.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "大文字と小文字を区別しない")); box.IsChecked = true; box.IsChecked = false; }
                     else if (name == "tab-revert") { window.SelectSession(0); Activate(pane); }
                     else Click(pane, "中止");
                 });

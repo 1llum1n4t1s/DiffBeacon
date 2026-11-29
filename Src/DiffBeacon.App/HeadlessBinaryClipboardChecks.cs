@@ -239,7 +239,11 @@ internal static class HeadlessBinaryClipboardChecks
         void Report(string name, bool passed) { try { check("Binary clipboard " + name, passed, "real Avalonia controls/dialogs/keys/pointer + full bytes; OS clipboard untouched"); } catch (InvalidOperationException) { } }
     }
     private static byte[] Bytes(SpecializedViews.BinaryPanel panel, int side) => panel.CaptureApplied(side).CopyBytes();
-    private static SpecializedViews.BinaryPanel Binary(ComparisonPane pane) => pane.GetVisualDescendants().OfType<SpecializedViews.BinaryPanel>().Single();
+    private static SpecializedViews.BinaryPanel Binary(ComparisonPane pane)
+    {
+        Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); pane.UpdateLayout();
+        return pane.GetVisualDescendants().OfType<SpecializedViews.BinaryPanel>().Single();
+    }
     private static bool Refused(Action action) { try { action(); return false; } catch (Exception error) when (error is InvalidOperationException or InvalidDataException or ArgumentException or FormatException or OperationCanceledException or IOException) { return true; } }
     private static string Hash(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
     private sealed class MemoryClipboard : IBinaryClipboard

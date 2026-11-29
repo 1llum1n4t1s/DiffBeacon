@@ -17,8 +17,8 @@ internal sealed class BinarySearchDialog : Window
     internal CheckBox Utf16 { get; } = new() { Content = "UTF-16LEの文字列（バイトコード・ANSI/OEM・数値のバイト順は使わない）" };
     internal CheckBox BigEndian { get; } = new() { Content = "数値バイトコードをbig-endianにする" };
     internal ComboBox Direction { get; } = new() { ItemsSource = new[] { "次を検索", "前を検索" } };
-    internal Button Accept { get; } = new() { Content = "検索" };
-    internal Button Cancel { get; } = new() { Content = "取消" };
+    internal Button Accept { get; } = new() { Content = UiText.Phrase("Find") };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel") };
     internal TextBlock Status { get; } = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Func<BinarySearchRequest, CancellationToken, Task<bool>> _search;

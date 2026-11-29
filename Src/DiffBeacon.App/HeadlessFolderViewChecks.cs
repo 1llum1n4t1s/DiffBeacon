@@ -36,6 +36,8 @@ internal static class HeadlessFolderViewChecks
         Directory.CreateDirectory(Path.Combine(left, "sub")); Directory.CreateDirectory(Path.Combine(right, "sub"));
         Directory.CreateDirectory(Path.Combine(left, "left-dir"));
         Write(left, "same.txt", "same\n"); Write(right, "same.txt", "same\n");
+        File.WriteAllBytes(Path.Join(left, "nul.bin"), [0, 1, 2, 3]);
+        File.WriteAllBytes(Path.Join(right, "nul.bin"), [0, 1, 2, 3]);
         Write(left, "diff.txt", "left\n"); Write(right, "diff.txt", "right side\n");
         Write(left, "left-only.txt", "left only\n"); Write(right, "right-only.bin", "right only\n");
         Write(left, "sub/inner.txt", "inner left\n"); Write(right, "sub/inner.txt", "inner right\n");
@@ -53,10 +55,108 @@ internal static class HeadlessFolderViewChecks
         var list = pane.FolderOptionsRawRows;
         var entries = list.Items.OfType<DirectoryEntry>().ToArray();
         check("folder view lists compared entries", entries.Length >= 6, string.Join("|", entries.Select(entry => entry.RelativePath)));
+        string? statistics = null;
+        pane.FolderStatisticsShown = dialog =>
+        {
+            statistics = dialog.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "folder-statistics").Text;
+            dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "folder-statistics-ok").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        };
+        pump(pane.ShowFolderStatisticsAsync());
+        pane.FolderStatisticsShown = null;
+        check("folder statistics count identical and left-only files", statistics is not null && statistics.Contains("同一", StringComparison.Ordinal) && statistics.Contains("ファイル: 1", StringComparison.Ordinal)
+            && statistics.Contains("バイナリ: 1", StringComparison.Ordinal) && statistics.Contains("左側のみ", StringComparison.Ordinal), statistics ?? "");
+        ClickMenu(window, "view-show-binary");
+        var hiddenBinary = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
+        check("folder view hides binary files", !hiddenBinary.Contains("nul.bin") && hiddenBinary.Contains("same.txt") && !window.ShowBinaryFiles, string.Join("|", hiddenBinary));
+        ClickMenu(window, "view-show-binary");
+        ClickMenu(window, "view-show-identical");
+        var hiddenIdentical = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
+        check("folder view hides identical items", !hiddenIdentical.Contains("same.txt") && hiddenIdentical.Contains("diff.txt") && !window.ShowIdenticalItems,
+            string.Join("|", hiddenIdentical));
+        ClickMenu(window, "view-show-identical");
+        ClickMenu(window, "view-show-unique-left");
+        var hiddenLeft = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
+        check("folder view hides left-only items", hiddenLeft.Contains("same.txt") && !hiddenLeft.Contains("left-only.txt") && !hiddenLeft.Contains("left-dir") && window.ShowIdenticalItems,
+            string.Join("|", hiddenLeft));
+        ClickMenu(window, "view-show-unique-left");
+        var treeMode = pane.FolderActionRoot.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Name == "FolderTreeMode");
+        var treeWasOn = treeMode.IsChecked == true;
+        if (!treeWasOn)
+        {
+            treeMode.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
+        ClickMenu(window, "view-show-different");
+        var collapsed = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray();
+        check("folder tree does not reveal children of a collapsed hidden folder", !collapsed.Contains("sub") && !collapsed.Contains("sub/inner.txt") && collapsed.Contains("left-only.txt"),
+            string.Join("|", collapsed));
+        ClickMenu(window, "view-show-different");
+        if (!treeWasOn)
+        {
+            treeMode.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+        }
 
+        var optionTexts = window.GetVisualDescendants().OfType<CheckBox>().Select(box => box.Content?.ToString()).ToArray();
+        check("compare options use the catalog wording for case and blank lines",
+            optionTexts.Contains("大文字と小文字を区別しない") && optionTexts.Contains("空行を無視する"),
+            string.Join("|", optionTexts.Where(text => text is not null && (text.Contains("文字", StringComparison.Ordinal) || text.Contains("空行", StringComparison.Ordinal)))));
         var titles = pane.FolderColumnTitles;
         check("folder view two-way columns follow WinMerge default order",
             titles.SequenceEqual(["名前", "フォルダー", "比較結果", "左更新日時", "右更新日時", "拡張子"]), string.Join("|", titles));
+        check("folder column drag moves a header", pane.MoveFolderColumn(0, 1)
+            && pane.FolderColumnTitles[0] == "フォルダー" && pane.FolderColumnTitles[1] == "名前", string.Join("|", pane.FolderColumnTitles));
+        pane.ResetFolderColumnsForTest();
+        Dispatcher.UIThread.RunJobs();
+        var created = File.GetCreationTimeUtc(Path.Join(left, "same.txt")).ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        var same = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
+        check("folder created-time column shows the file creation time", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false)
+            && pane.FolderCellValue(same, "LeftCreated") == created, pane.FolderCellValue(same, "LeftCreated") + " / " + created);
+        var facts = Path.Join(left, "facts.txt");
+        File.WriteAllBytes(facts, Encoding.UTF8.GetPreamble().Concat("a\r\nb\r\n"u8.ToArray()).ToArray());
+        File.Copy(facts, Path.Join(right, "facts.txt"), overwrite: true);
+        var versionPath = Path.Join(left, "ver.bin");
+        var version = new byte[] { 0xBD, 0x04, 0xEF, 0xFE, 0, 0, 0, 0, 0x02, 0x00, 0x01, 0x00, 0x04, 0x00, 0x03, 0x00 };
+        File.WriteAllBytes(versionPath, version);
+        File.Copy(versionPath, Path.Join(right, "ver.bin"), overwrite: true);
+        pane.LeftPath.Text = left; pane.RightPath.Text = right;
+        pump(pane.ComparePathsAsync());
+        Dispatcher.UIThread.RunJobs();
+        var factsEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "facts.txt");
+        var versionEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "ver.bin");
+        check("folder columns read encoding, eol and embedded version", pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftEncoding, FolderColumn.LeftEol, FolderColumn.LeftVersion], reset: false)
+            && pane.FolderCellValue(factsEntry, "LeftEncoding") == "UTF-8" && pane.FolderCellValue(factsEntry, "LeftEol") == "Win"
+            && pane.FolderCellValue(versionEntry, "LeftVersion") == "1.2.3.4" && pane.FolderCellValue(versionEntry, "LeftEol") == "Binary",
+            pane.FolderCellValue(factsEntry, "LeftEncoding") + "/" + pane.FolderCellValue(factsEntry, "LeftEol") + "/" + pane.FolderCellValue(versionEntry, "LeftVersion") + "/" + pane.FolderCellValue(versionEntry, "LeftEol"));
+        var companyLeft = Encoding.Unicode.GetBytes("CompanyName\0Acme\0");
+        var companyRight = Encoding.Unicode.GetBytes("CompanyName\0Other\0");
+        var propLeft = Path.Join(left, "prop.bin");
+        var propRight = Path.Join(right, "prop.bin");
+        File.WriteAllBytes(propLeft, companyLeft);
+        File.WriteAllBytes(propRight, companyRight);
+        pane.LeftPath.Text = left; pane.RightPath.Text = right;
+        pump(pane.ComparePathsAsync());
+        Dispatcher.UIThread.RunJobs();
+        var countedDiff = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "diff.txt");
+        var sameEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "same.txt");
+        var propEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "prop.bin");
+        var leftOnlyEntry = pane.FolderOptionsRawRows.Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "left-only.txt");
+        check("folder columns show difference count, ignored count and binary mark",
+            pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.Differences, FolderColumn.IgnoredDiff, FolderColumn.Binary], reset: false)
+            && pane.FolderCellValue(countedDiff, "Differences") == "1" && pane.FolderCellValue(countedDiff, "IgnoredDiff") == "0" && pane.FolderCellValue(countedDiff, "Binary") == ""
+            && pane.FolderCellValue(sameEntry, "Differences") == "0" && pane.FolderCellValue(versionEntry, "Binary") == "*"
+            && pane.FolderCellValue(leftOnlyEntry, "Differences") == "",
+            pane.FolderCellValue(countedDiff, "Differences") + "/" + pane.FolderCellValue(countedDiff, "IgnoredDiff") + "/" + pane.FolderCellValue(versionEntry, "Binary") + "/" + pane.FolderCellValue(leftOnlyEntry, "Differences"));
+        check("folder columns show version-info properties and join different sides",
+            pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.PropCompany], reset: false)
+            && pane.FolderCellValue(propEntry, "PropCompany") == "Acme|Other",
+            pane.FolderCellValue(propEntry, "PropCompany"));
+        File.Delete(propLeft); File.Delete(propRight);
+        pane.ResetFolderColumnsForTest();
+        File.Delete(facts); File.Delete(Path.Join(right, "facts.txt"));
+        File.Delete(versionPath); File.Delete(Path.Join(right, "ver.bin"));
+        pump(pane.ComparePathsAsync());
+        Dispatcher.UIThread.RunJobs();
         var roots = pane.FolderRootPathTexts;
         check("folder view root bars show compared folders", roots.Count == 2 && SamePath(roots[0], left) && SamePath(roots[1], right), string.Join("|", roots));
 
@@ -213,6 +313,9 @@ internal static class HeadlessFolderViewChecks
             && pane.FolderIconName(b) == "mmissing" && ReferenceEquals(pane.FolderRowBrush(b), WinMergeColors.FolderMissing),
             b is null ? "missing" : pane.FolderCellValue(b, "Result") + " / " + pane.FolderIconName(b));
         screenshot("folder-view-threeway.png");
+        CheckCountsEolAndCreatedSort(pane, list, output, check, pump);
+        pane.LeftPath.Text = l3; pane.BasePath.Text = m3; pane.RightPath.Text = r3;
+        pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
 
         using var file = File.Create(Path.Combine(artifactOutput, "folder-view-bounds.json"));
         using var json = new Utf8JsonWriter(file, new JsonWriterOptions { Indented = true });
@@ -299,13 +402,14 @@ internal static class HeadlessFolderViewChecks
             // ダイアログの初期状態とキャンセル（ツールメニューと同じ外枠のコマンドから開く）。
             var defaultsTwoWay = FolderColumnCatalog.DefaultTwoWay.Select(column => column.ToString()).ToArray();
             (FolderColumn Column, bool Checked)[] initial = [];
-            string description = ""; bool upAtTop = true, downAtTop = false, focusSelected = false;
+            string description = ""; bool upAtTop = true, downAtTop = false, focusSelected = false; string additional = "";
             FolderColumnsDialog.Shown = dialog =>
             {
                 initial = dialog.Items.ToArray(); description = dialog.DescriptionText;
                 upAtTop = dialog.UpButton.IsEnabled; downAtTop = dialog.DownButton.IsEnabled;
                 dialog.ItemBox(FolderColumn.Folder).Focus(); Dispatcher.UIThread.RunJobs();
                 focusSelected = dialog.SelectedColumn == FolderColumn.Folder && dialog.UpButton.IsEnabled;
+                additional = dialog.AdditionalButton.Content?.ToString() ?? "";
                 Click(dialog.CancelButton);
             };
             pump(pane.ExecuteFrameCommandAsync(FrameCommand.CustomizeColumns)); Dispatcher.UIThread.RunJobs();
@@ -316,6 +420,27 @@ internal static class HeadlessFolderViewChecks
             check("folder columns dialog selects the first column with its description and disables up",
                 description == "ファイル名またはフォルダー名です。" && !upAtTop && downAtTop, description + " up=" + upAtTop + " down=" + downAtTop);
             check("folder columns dialog selects the row whose checkbox gets keyboard focus", focusSelected, "");
+            check("folder columns dialog offers additional properties", additional == "追加プロパティ(_A)", additional);
+            var props = new FolderAdditionalPropertiesDialog([]);
+            string propertyTitle = "";
+            FolderAdditionalPropertiesDialog.Shown = dialog =>
+            {
+                propertyTitle = dialog.Title ?? "";
+                dialog.SelectAvailable(FolderColumn.PropCompany);
+                Click(dialog.AddButton);
+                dialog.SelectChosen(FolderColumn.PropCompany);
+                Click(dialog.RemoveButton);
+                dialog.SelectAvailable(FolderColumn.PropProduct);
+                Click(dialog.AddButton);
+                Click(dialog.OkButton);
+            };
+            var propertyChoice = props.ShowAsync(window);
+            pump(propertyChoice); Dispatcher.UIThread.RunJobs();
+            FolderAdditionalPropertiesDialog.Shown = null;
+            var picked = propertyChoice.IsCompletedSuccessfully ? propertyChoice.Result : null;
+            check("additional properties dialog adds and removes version-info columns",
+                propertyTitle == "追加プロパティ" && picked is [FolderColumn.PropProduct],
+                propertyTitle + " / " + (picked is null ? "none" : string.Join(",", picked)));
             check("folder columns cancel keeps the columns", pane.FolderVisibleColumnNames.SequenceEqual(defaultsTwoWay), string.Join("|", pane.FolderVisibleColumnNames));
 
             // チェックの変更・上へ・説明の追従・OK の無効化を、実際のチェックボックスとボタンで行って OK する。
@@ -511,7 +636,108 @@ internal static class HeadlessFolderViewChecks
         finally { pane.ResetFolderColumnsForTest(); Dispatcher.UIThread.RunJobs(); }
     }
 
+    /// <summary>
+    /// 差異数の意味（同一・ハッシュ・日時・片側だけ・三者バイナリの範囲数・数え直さない比較）、UTF-16 の改行判定、
+    /// 作成日時列の並べ替え（表示文字列ではなく実際の時刻）を、実ファイルで確かめる。
+    /// </summary>
+    private static void CheckCountsEolAndCreatedSort(ComparisonPane pane, ListBox list, string output,
+        Action<string, bool, string> check, Action<Task> pump)
+    {
+        var work = Path.Join(output, "folder-view-counts");
+        string[] roots = [Path.Join(work, "l"), Path.Join(work, "m"), Path.Join(work, "r")];
+        foreach (var root in roots) Directory.CreateDirectory(root);
+        var (l, m, r) = (roots[0], roots[1], roots[2]);
+        DirectoryComparisonResult Compare(bool three, DirectoryComparisonMode mode, bool count = true)
+        {
+            var options = new DirectoryComparisonOptions { Mode = mode, CountDifferences = count };
+            var task = three ? DirectoryComparer.CompareThreeWayAsync(l, m, r, options) : DirectoryComparer.CompareAsync(l, r, options);
+            pump(task);
+            return task.Result;
+        }
+        string Cell(DirectoryComparisonResult model, string path, string column) =>
+            pane.FolderCellValue(model.AllEntries.Single(entry => entry.RelativePath == path), column);
+
+        // UTF-16 の改行は 1 文字（2 バイト）として数える。BOM なしは 0 バイトの位置から LE / BE を決める。
+        var crlf = "line one\r\nline two\r\nline three\r\n"; var lf = "line one\nline two\nline three\n";
+        void WriteBoth(string name, byte[] bytes) { File.WriteAllBytes(Path.Join(l, name), bytes); File.WriteAllBytes(Path.Join(r, name), bytes); }
+        byte[] WithBom(Encoding encoding, string text) => [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
+        WriteBoth("le-bom-crlf.txt", WithBom(Encoding.Unicode, crlf));
+        WriteBoth("le-bom-lf.txt", WithBom(Encoding.Unicode, lf));
+        WriteBoth("be-bom-crlf.txt", WithBom(Encoding.BigEndianUnicode, crlf));
+        WriteBoth("be-bom-lf.txt", WithBom(Encoding.BigEndianUnicode, lf));
+        WriteBoth("le-nobom-crlf.txt", Encoding.Unicode.GetBytes(crlf));
+        WriteBoth("be-nobom-crlf.txt", Encoding.BigEndianUnicode.GetBytes(crlf));
+        WriteBoth("utf8-crlf.txt", Encoding.UTF8.GetBytes(crlf));
+        // 先頭 8 KiB より後ろにだけ NUL があるテキストは UTF-16 とみなさず、バイト単位で数える。
+        WriteBoth("utf8-late-nul-crlf.txt", [.. Encoding.UTF8.GetBytes(new string('a', 9000) + "\r\n" + crlf), 0]);
+        WriteBoth("same.txt", Encoding.UTF8.GetBytes("same\n"));
+        File.WriteAllText(Path.Join(l, "diff.txt"), "left\n"); File.WriteAllText(Path.Join(r, "diff.txt"), "right side\n");
+        var content = Compare(false, DirectoryComparisonMode.Content);
+        var eols = string.Join("|", new[] { "le-bom-crlf.txt", "le-bom-lf.txt", "be-bom-crlf.txt", "be-bom-lf.txt", "le-nobom-crlf.txt", "be-nobom-crlf.txt", "utf8-crlf.txt", "utf8-late-nul-crlf.txt" }
+            .Select(name => Cell(content, name, "LeftEol")));
+        check("folder columns read UTF-16 eol per character", eols == "Win|Unix|Win|Unix|Win|Win|Win|Win", eols);
+
+        // 同じファイルの件数: 内容比較は 0、ハッシュと日時・サイズは「*」。差異のあるファイルは数え直す設定のときだけ数える。
+        var hash = Compare(false, DirectoryComparisonMode.Hash); var time = Compare(false, DirectoryComparisonMode.TimeAndSize);
+        var uncounted = Compare(false, DirectoryComparisonMode.Content, count: false);
+        var counts = string.Join("|", Cell(content, "same.txt", "Differences"), Cell(hash, "same.txt", "Differences"), Cell(time, "same.txt", "Differences"),
+            Cell(content, "diff.txt", "Differences"), Cell(uncounted, "diff.txt", "Differences"), Cell(uncounted, "same.txt", "Differences"));
+        check("folder columns count identical files per compare mode and skip recounting when asked", counts == "0|*|*|1|*|0", counts);
+
+        // 三者: 片側だけのファイルは件数が空。三者バイナリは差異範囲の数（2 か所なら 2、同じなら 0）。ハッシュ・日時は「*」。
+        byte[] bytes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        byte[] changed = [.. bytes]; changed[2] = 99; changed[6] = 99;
+        File.WriteAllBytes(Path.Join(l, "two.bin"), changed); File.WriteAllBytes(Path.Join(m, "two.bin"), bytes); File.WriteAllBytes(Path.Join(r, "two.bin"), bytes);
+        foreach (var root in roots) File.WriteAllBytes(Path.Join(root, "same.bin"), bytes);
+        File.WriteAllText(Path.Join(l, "only-left.txt"), "left only\n");
+        File.WriteAllText(Path.Join(m, "only-middle.txt"), "middle only\n");
+        File.WriteAllBytes(Path.Join(r, "only-right.bin"), bytes);
+        foreach (var root in roots) File.WriteAllText(Path.Join(root, "three-same.txt"), "same\n");
+        var cells = new List<string>();
+        foreach (var compared in new[] { DirectoryComparisonMode.Content, DirectoryComparisonMode.Hash, DirectoryComparisonMode.TimeAndSize }.Select(mode => Compare(true, mode)))
+        {
+            cells.Add(string.Join(",", new[] { "only-left.txt", "only-middle.txt", "only-right.bin" }.Select(name => "[" + Cell(compared, name, "Differences") + "]")));
+        }
+        var threeContent = Compare(true, DirectoryComparisonMode.Content);
+        var threeHash = Compare(true, DirectoryComparisonMode.Hash);
+        var binaryCounts = string.Join("|", Cell(threeContent, "two.bin", "Differences"), Cell(threeContent, "same.bin", "Differences"),
+            Cell(threeHash, "two.bin", "Differences"), Cell(threeContent, "three-same.txt", "Differences"), Cell(threeContent, "two.bin", "Binary"));
+        check("folder columns leave one-sided files blank in three-way", string.Join(";", cells) == "[],[],[];[],[],[];[],[],[]", string.Join(";", cells));
+        check("folder columns count three-way binary difference ranges", binaryCounts == "2|0|*|0|*", binaryCounts);
+
+        // 作成日時列は表示文字列ではなく時刻で並べる。一覧はローカル時刻 H:mm:ss なので、ローカルの 9:00 と 10:00 を設定し、
+        // タイムゾーンに関係なく桁の境目をまたぐ（"10:00:00" は文字列では "9:00:00" より前になる）。Linux は作成日時を設定できないため、結果を残さない（成功扱いにしない）。
+        if (OperatingSystem.IsLinux()) return;
+        var sortLeft = Path.Join(work, "sort-l"); var sortRight = Path.Join(work, "sort-r");
+        Directory.CreateDirectory(sortLeft); Directory.CreateDirectory(sortRight);
+        foreach (var (name, hour) in new[] { ("a-late.txt", 10), ("z-early.txt", 9) })
+        {
+            File.WriteAllText(Path.Join(sortLeft, name), "x\n"); File.WriteAllText(Path.Join(sortRight, name), "x\n");
+            File.SetCreationTimeUtc(Path.Join(sortLeft, name), new DateTime(2026, 11, 3, hour, 0, 0, DateTimeKind.Local).ToUniversalTime());
+        }
+        pane.LeftPath.Text = sortLeft; pane.BasePath.Text = ""; pane.RightPath.Text = sortRight;
+        pump(pane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
+        try
+        {
+            var applied = pane.ApplyFolderColumnChoice(false, [FolderColumn.Name, FolderColumn.LeftCreated], reset: false);
+            Dispatcher.UIThread.RunJobs();
+            pane.SortFolderBy("LeftCreated"); Dispatcher.UIThread.RunJobs();
+            var order = string.Join("|", list.Items.OfType<DirectoryEntry>().Select(entry => entry.RelativePath));
+            check("folder view created-time column sorts by the real time", applied && order == "z-early.txt|a-late.txt", order);
+        }
+        finally { pane.ClearFolderSortForTest(); pane.ResetFolderColumnsForTest(); Dispatcher.UIThread.RunJobs(); }
+    }
+
     private static void Click(Button button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+    /// <summary>表示メニューのチェック項目を押す。</summary>
+    private static void ClickMenu(MainWindow window, string name)
+    {
+        var view = window.FrameMenu!.Items.OfType<MenuItem>().First(item => item.Header as string == "表示(_V)");
+        var item = view.Items.OfType<MenuItem>().Single(menu => menu.Name == "frame-menu-" + name);
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
 
     private static Rect Within(Control control, Visual root)
         => new(control.TranslatePoint(new Point(0, 0), root) ?? default, control.Bounds.Size);

@@ -58,9 +58,9 @@ internal sealed class IndependentTextInputDialog : Window
     private bool _submitting, _closed, _ready;
 
     public long Generation => _generation;
-    internal Button Compare { get; } = new() { Content = "比較", MinWidth = 90 };
-    internal Button Abort { get; } = new() { Content = "中止", MinWidth = 90 };
-    internal Button Cancel { get; } = new() { Content = "取消", MinWidth = 90 };
+    internal Button Compare { get; } = new() { Content = UiText.Phrase("Compare"), MinWidth = 90 };
+    internal Button Abort { get; } = new() { Content = UiText.Phrase("&Abort"), MinWidth = 90 };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel"), MinWidth = 90 };
     internal ComboBox Pair { get; } = new() { ItemsSource = new[] { "左と中央", "中央と右", "左と右" }, SelectedIndex = 0, MinWidth = 170 };
     internal TabControl SideTabs { get; } = new();
     internal IndependentTextArchiveBrowser Side(int side) => _sides[side];

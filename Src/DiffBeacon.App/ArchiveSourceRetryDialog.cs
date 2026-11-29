@@ -21,8 +21,8 @@ internal sealed class ArchiveSourceRetryDialog : Window
     internal IReadOnlyList<TextBox> LeftPasswords => _passwords[0];
     internal IReadOnlyList<TextBox> BasePasswords => _passwords[1];
     internal IReadOnlyList<TextBox> RightPasswords => _passwords[2];
-    internal Button Retry { get; } = new() { Content = "再試行", Margin = new Thickness(4) };
-    internal Button Cancel { get; } = new() { Content = "キャンセル", Margin = new Thickness(4) };
+    internal Button Retry { get; } = new() { Content = UiText.Phrase("&Retry"), Margin = new Thickness(4) };
+    internal Button Cancel { get; } = new() { Content = UiText.Phrase("Cancel"), Margin = new Thickness(4) };
     internal ArchiveSourceRetryDialog(ComparisonProject project, string?[][] passwords, bool allowNameRetry = false, bool allowPayloadRetry = true)
     {
         RequestedProject = WorkspaceStore.CloneProject(project);

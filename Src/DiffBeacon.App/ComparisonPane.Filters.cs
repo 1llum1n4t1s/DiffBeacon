@@ -56,14 +56,14 @@ public sealed partial class ComparisonPane
     private async Task EditSubstitutionsAsync()
     {
         var rules = _substitutions.ToList();
-        var dialog = new Window { Title = "置換フィルター", Width = 720, Height = 550, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var dialog = new Window { Title = UiText.Phrase("Substitution Filters"), Width = 720, Height = 550, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var panel = new DockPanel { Margin = new Thickness(16) };
         var fields = new StackPanel { Spacing = 8 };
-        fields.Children.Add(new TextBlock { Text = "比較するキーだけを順に置換します。元のテキストと保存内容は変えません。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        var pattern = new TextBox { PlaceholderText = "検索文字列 / 正規表現" }; var replacement = new TextBox { PlaceholderText = "置換後の文字列" };
+        fields.Children.Add(new TextBlock { Text = UiText.Phrase("Changes to the listed pairs below will be ignored or marked as insignificant. Patches are unaffected."), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        var pattern = new TextBox { PlaceholderText = UiText.Phrase("Fi&nd what:") }; var replacement = new TextBox { PlaceholderText = UiText.Phrase("Re&place with:") };
         fields.Children.Add(pattern); fields.Children.Add(replacement);
-        var flags = new WrapPanel(); var enabled = new CheckBox { Content = "有効", IsChecked = true }; var regex = new CheckBox { Content = "正規表現", IsChecked = true };
-        var matchCase = new CheckBox { Content = "大文字小文字を区別", IsChecked = true }; var wholeWord = new CheckBox { Content = "単語単位" };
+        var flags = new WrapPanel(); var enabled = new CheckBox { Content = UiText.Phrase("Enable"), IsChecked = true }; var regex = new CheckBox { Content = UiText.Phrase("Regular &expression"), IsChecked = true };
+        var matchCase = new CheckBox { Content = UiText.Phrase("Match &case"), IsChecked = true }; var wholeWord = new CheckBox { Content = UiText.Phrase("Match &whole word only") };
         foreach (var flag in new[] { enabled, regex, matchCase, wholeWord }) { flag.Margin = new Thickness(4); flags.Children.Add(flag); } fields.Children.Add(flags);
         var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var list = new ListBox { ItemTemplate = new FuncDataTemplate<SubstitutionRule>((rule, _) => new TextBlock { Text = rule is null ? "" : $"{(rule.Enabled ? "✓" : "—")} {rule.Pattern} → {rule.Replacement}" }) };
@@ -83,11 +83,11 @@ public sealed partial class ComparisonPane
             catch (Exception exception) { error.Text = exception.Message; }
         }
         void Button(string label, Action action) { var button = new Button { Content = label, Margin = new Thickness(4) }; button.Click += (_, _) => action(); actions.Children.Add(button); }
-        Button("追加", () => Upsert(false)); Button("変更", () => Upsert(true));
-        Button("削除", () => { if (list.SelectedIndex >= 0) { rules.RemoveAt(list.SelectedIndex); Refresh(); } });
+        Button(UiText.Phrase("Add"), () => Upsert(false)); Button("変更", () => Upsert(true));
+        Button(UiText.Phrase("Remove"), () => { if (list.SelectedIndex >= 0) { rules.RemoveAt(list.SelectedIndex); Refresh(); } });
         Button("↑", () => { var index = list.SelectedIndex; if (index > 0) { (rules[index - 1], rules[index]) = (rules[index], rules[index - 1]); Refresh(index - 1); } });
         Button("↓", () => { var index = list.SelectedIndex; if (index >= 0 && index + 1 < rules.Count) { (rules[index + 1], rules[index]) = (rules[index], rules[index + 1]); Refresh(index + 1); } });
-        Button("キャンセル", () => dialog.Close(false)); Button("適用", () => dialog.Close(true));
+        Button(UiText.Phrase("Cancel"), () => dialog.Close(false)); Button(UiText.Phrase("&Apply"), () => dialog.Close(true));
         fields.Children.Add(actions); fields.Children.Add(error); DockPanel.SetDock(fields, Dock.Top); panel.Children.Add(fields); panel.Children.Add(list); dialog.Content = panel; Refresh();
         if (await dialog.ShowDialog<bool>(_owner)) { _substitutions = rules.ToArray(); _substitutionCount.Text = $"置換 {_substitutions.Count(rule => rule.Enabled)}件"; }
     }

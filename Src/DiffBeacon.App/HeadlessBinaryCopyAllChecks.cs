@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -130,7 +131,12 @@ internal static class HeadlessBinaryCopyAllChecks
     private static string Name(int side) => side switch { 0 => "左", 1 => "中央", _ => "右" };
     private static byte[][] Bytes(SpecializedViews.BinaryPanel panel) => panel.ProjectSides.Select(side => panel.CaptureApplied(side).CopyBytes()).ToArray();
     private static bool Equal(SpecializedViews.BinaryPanel panel, byte[][] expected) => Bytes(panel).Zip(expected).All(pair => pair.First.SequenceEqual(pair.Second));
-    private static SpecializedViews.BinaryPanel Binary(ComparisonPane pane) => pane.GetVisualDescendants().OfType<SpecializedViews.BinaryPanel>().Single();
+    private static SpecializedViews.BinaryPanel Binary(ComparisonPane pane)
+    {
+        // 読込みが同期で終わると、タブの配置が待ちの間に走らない。探す前に配置する。
+        Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); pane.UpdateLayout();
+        return pane.GetVisualDescendants().OfType<SpecializedViews.BinaryPanel>().Single();
+    }
     private static void Click(SpecializedViews.BinaryPanel panel, string title) { panel.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, title)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs(); }
     private static void Answer(Window dialog, bool accept) => dialog.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, accept ? "続行" : "キャンセル")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static bool Refused(Action action) { try { action(); return false; } catch (Exception error) when (error is InvalidOperationException or InvalidDataException or ArgumentException or OperationCanceledException or ObjectDisposedException) { return true; } }

@@ -212,6 +212,18 @@ public sealed partial class ComparisonPane
             FolderColumn.LeftDate => FolderDateText(entry, entry.LeftState),
             FolderColumn.MiddleDate => FolderDateText(entry, entry.MiddleState),
             FolderColumn.RightDate => FolderDateText(entry, entry.RightState),
+            FolderColumn.LeftCreated => FolderCreatedText(entry.LeftState),
+            FolderColumn.MiddleCreated => FolderCreatedText(entry.MiddleState),
+            FolderColumn.RightCreated => FolderCreatedText(entry.RightState),
+            FolderColumn.LeftVersion => entry.LeftState?.FileVersion ?? "",
+            FolderColumn.MiddleVersion => entry.MiddleState?.FileVersion ?? "",
+            FolderColumn.RightVersion => entry.RightState?.FileVersion ?? "",
+            FolderColumn.LeftEol => entry.LeftState?.Eol ?? "",
+            FolderColumn.MiddleEol => entry.MiddleState?.Eol ?? "",
+            FolderColumn.RightEol => entry.RightState?.Eol ?? "",
+            FolderColumn.LeftEncoding => entry.LeftState?.TextEncoding ?? "",
+            FolderColumn.MiddleEncoding => entry.MiddleState?.TextEncoding ?? "",
+            FolderColumn.RightEncoding => entry.RightState?.TextEncoding ?? "",
             FolderColumn.Extension => FolderExtensionText(entry),
             // 本家 ColSizeGet（地域の桁区切り）／ColSizeShortGet。フォルダーと無い側は空（本家はサイズ -1）。
             FolderColumn.LeftSize => FolderSizeText(entry.LeftState, false),
@@ -225,8 +237,35 @@ public sealed partial class ComparisonPane
             FolderColumn.LeftAttributes => entry.LeftState is { } left ? FolderColumnCatalog.Attributes(left.Attributes) : "",
             FolderColumn.MiddleAttributes => entry.MiddleState is { } middle ? FolderColumnCatalog.Attributes(middle.Attributes) : "",
             FolderColumn.RightAttributes => entry.RightState is { } right ? FolderColumnCatalog.Attributes(right.Attributes) : "",
+            FolderColumn.Differences => CountText(entry.DifferenceCount),
+            FolderColumn.IgnoredDiff => CountText(entry.IgnoredDifferenceCount),
+            FolderColumn.Binary => entry.EntryKind == DirectoryEntryKind.File && entry.IsBinary ? "*" : "",
+            FolderColumn.PropCompany or FolderColumn.PropDescription or FolderColumn.PropProduct or FolderColumn.PropProductVersion
+                or FolderColumn.PropCopyright or FolderColumn.PropOriginalFilename or FolderColumn.PropComments
+                => PropertyText(entry, FolderColumnCatalog.PropertyKey(column)),
             _ => "",
         };
+        static string CountText(int? count) => count switch
+        {
+            null => "",
+            DirectoryEntry.QuickCompareDifferences => "*",
+            _ => count.Value.ToString(System.Globalization.CultureInfo.CurrentCulture),
+        };
+        static string PropertyText(DirectoryEntry entry, string key)
+        {
+            var parts = new List<string>();
+            void Add(DirectorySideSnapshot? side, bool includeMissing)
+            {
+                if (side is null && !includeMissing) return;
+                parts.Add(side?.VersionStrings.TryGetValue(key, out var value) == true ? value : "");
+            }
+            var threeWay = entry.ThreeWay is not null;
+            Add(entry.LeftState, threeWay);
+            if (threeWay) Add(entry.MiddleState, true);
+            Add(entry.RightState, threeWay);
+            if (parts.Count == 0 || parts.All(string.IsNullOrEmpty)) return "";
+            return parts.All(part => part == parts[0]) ? parts[0] : string.Join('|', parts);
+        }
     }
 
     /// <summary>ファイルのバイト数。フォルダーと無い側は null（本家の DIFFITEM はフォルダーのサイズを -1 として空欄にする）。</summary>
@@ -303,6 +342,11 @@ public sealed partial class ComparisonPane
         var newest = others.Length == 0 || others.All(time => side.LastWriteTimeUtc > time);
         return (newest ? "* " : "  ") + text;
     }
+
+    /// <summary>作成日時。無い側は空。</summary>
+    private static string FolderCreatedText(DirectorySideSnapshot? side)
+        => side?.CreationTimeUtc is not { } time ? ""
+            : time.ToLocalTime().ToString("yyyy/MM/dd H:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
     private static string FolderExtensionText(DirectoryEntry entry)
     {

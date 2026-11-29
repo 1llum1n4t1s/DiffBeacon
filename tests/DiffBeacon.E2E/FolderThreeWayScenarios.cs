@@ -173,6 +173,8 @@ internal static class FolderThreeWayScenarios
         await Observe("workspace-save", workspaceLocation, 0, true, ["--project-copy", project, saved]);
         await Observe("workspace-reopen", workspaceLocation, 0, true, ["--project-copy", saved, reopened]);
 
+        await FolderModelScenarios.CheckUnreadableAsync(Path.Join(fixtures, "folder-threeway-unreadable"), true, run, check);
+
         var gui = await run("folder-threeway-gui", 0, false, ["--self-test", Path.Combine(work, "gui"), "--folder-threeway-only"]);
         await Json(work, "gui-process.json", gui);
         await File.WriteAllTextAsync(Path.Combine(work, "gui.stdout.txt"), gui.Stdout, new UTF8Encoding(false));
