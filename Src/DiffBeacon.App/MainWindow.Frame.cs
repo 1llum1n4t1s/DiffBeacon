@@ -1009,7 +1009,6 @@ public sealed partial class MainWindow
             (Key.H, false, true, false) when textSearch => FrameCommand.Replace,
             (Key.G, false, true, false) when textSearch => FrameCommand.GoTo,
             (Key.G, false, true, true) when textSearch => FrameCommand.GoToMovedLine,
-            (Key.G, true, true, false) when textSearch => FrameCommand.GoToMovedLineRight,
             (Key.F3, false, false, false) when textSearch => FrameCommand.FindNext,
             (Key.F3, false, false, true) when textSearch => FrameCommand.FindPrevious,
             (Key.F3, false, true, false) when textSearch => FrameCommand.FindSelectedNext,

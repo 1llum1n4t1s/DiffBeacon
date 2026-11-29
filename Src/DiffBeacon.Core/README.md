@@ -148,7 +148,7 @@ FourPaneMaterialization.CreateIndependentThreeWay(string left, string middle, st
 - `FileComparer.CompareAsync(leftPath, rightPath, options?, cancellationToken)` → `FileComparisonResult`: `IsBinary`, `TextDiff`, `BinaryDiff`, `LeftDocument`, `RightDocument`, `HasDifferences`。比較入力は各 256 MiB 上限。テキスト扱いの入力には追加で 64 MiB 上限があります。
 - `BinaryDiffer.Compare(leftBytes, rightBytes, maxDifferenceRanges = 65536, cancellationToken)` → `BinaryDiffResult`: 左右サイズと差分範囲 (`Offset`, `LeftLength`, `RightLength`)。同じオフセットの異なるバイトを比較し、挿入の再整列はしません。範囲数上限では残りを一つの範囲へまとめ、`IsApproximate=true` にします。
 - `DirectoryComparer.CompareAsync(leftPath, rightPath, options?, cancellationToken)` → `DirectoryComparisonResult.Entries` (`DirectoryEntry.RelativePath`, `LeftPath`, `RightPath`, `EntryKind`, `Kind` / `Status`, `LeftSize`, `RightSize`, `Error`)。状態は `Equal`, `Modified`, `LeftOnly`, `RightOnly`, `TypeConflict`, `Error`。
-- `DirectoryComparisonOptions`: `Recursive`, `Mode` (`Content`, `Hash`, `TimeAndSize`), `ExcludePatterns`, `TextOptions`。通常の内容・SHA-256 比較はストリームで実行します。`TextOptions` を指定した Content モードではテキスト除外設定を適用します。
+- `DirectoryComparisonOptions`: `Recursive`, `Mode` (`Content`, `Hash`, `TimeAndSize`), `ExcludePatterns`, `TextOptions`, `CountDifferences`。通常の内容・SHA-256 比較はストリームで実行します。`CountDifferences`（既定 true、CLI は false）が true で内容比較の結果が `Modified` のときだけ、差異数を数えるために両ファイルを読み直します。上限を超えるファイルと false のときは数えず `*`（-9）です。バイナリ判定は走査時に読んだ先頭 8 KiB で行い、読めないファイルはバイナリ扱いしません。`TextOptions` を指定した Content モードではテキスト除外設定を適用します。
 - 除外パターンは `*`, `?` に対応し、区切りなしパターンは全階層の basename に適用します。パス付きの `*` は区切りも含めて一致します。リンク／junction は表示とリンク先文字列の比較だけを行い、再帰せず、ループやルート外への探索を避けます。Windows のみパス照合で大文字・小文字を無視し、macOS/Linux では区別します。アクセス失敗は `Error` エントリ、キャンセルは `OperationCanceledException` です。
 
 ## パッチ・構造化テキスト

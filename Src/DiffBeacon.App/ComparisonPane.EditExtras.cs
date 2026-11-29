@@ -477,11 +477,10 @@ public sealed partial class ComparisonPane
 
     /// <summary>
     /// 移動行へ移動。比較している二側（二者、三者の組）の間だけで、跳び先は組のもう一方。
-    /// 中央と右の別項目は無い（組を (1,2) にした場合も Ctrl+Shift+G）ため、middleToRight が真の呼出し（Ctrl+Alt+G）は何もしない。
+    /// 項目は1つだけで（組を (1,2) にした場合も Ctrl+Shift+G）、別の割当ては無い。
     /// </summary>
-    internal void GoToMovedLine(bool middleToRight)
+    internal void GoToMovedLine()
     {
-        if (middleToRight) return;
         if (MovedTarget(ActiveDiffSide) is { } target) FocusDiffEditorRealLine(target.Side, target.Line - 1);
     }
 
