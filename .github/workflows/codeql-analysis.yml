@@ -1,10 +1,10 @@
 name: CodeQL Analysis
 
-# 製品は codex/avalonia-net10-native-port にある。既定ブランチ master は旧C++なので、製品ブランチの push でも C# を解析する。
+# 製品は既定ブランチ main にある。codex/avalonia-net10-native-port の push でも C# を解析する。
 on:
   workflow_dispatch:
   push:
-    branches: [master, codex/avalonia-net10-native-port]
+    branches: [main,codex/avalonia-net10-native-port]
     paths:
       - 'Src/DiffBeacon.*/**'
       - 'tests/DiffBeacon.*/**'

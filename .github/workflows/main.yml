@@ -2,7 +2,7 @@ name: .NET CI
 
 # 検証専用のCI。配布物はWindowsをこのPCで署名付きビルドし、macOSは自前Macでビルドするため、
 # CIの発行物は配布に使わない。作業ブランチへのpushはwin-x64だけで素早く確認し、
-# 全構成（win-arm64・osx-arm64を含む）はmasterへのpush、PR、手動実行、週1回の定期実行で回す。
+# 全構成（win-arm64・osx-arm64を含む）はmainへのpush、PR、手動実行、週1回の定期実行で回す。
 #
 # 所要時間を抑えるため、同じ検査を二度流さない・同じコードの網羅を全構成で繰り返さない。
 # - 全体自己検証は、E2Eの限定selectorが独立readerと一緒に同じ検査を実行する単位を省く（-SkipE2ECoveredSelfTest）。
@@ -59,8 +59,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
-  # 全構成で検証するか。製品ブランチと master への push、PR、手動、定期実行は macOS を含む。他の作業ブランチは win-x64 だけ。
-  DIFFBEACON_FULL_MATRIX: ${{ github.event_name != 'push' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/codex/avalonia-net10-native-port' }}
+  # 全構成で検証するか。製品ブランチと main への push、PR、手動、定期実行は macOS を含む。他の作業ブランチは win-x64 だけ。
+  DIFFBEACON_FULL_MATRIX: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/avalonia-net10-native-port' }}
 
 jobs:
   build-and-verify:
@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.event_name != 'push' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/codex/avalonia-net10-native-port') && '[{"rid":"win-x64","runs-on":["windows-2025"],"oracles":"full"},{"rid":"win-arm64","runs-on":["windows-11-arm"],"oracles":"smoke"},{"rid":"osx-arm64","runs-on":["macos-15"],"oracles":"smoke"}]' || '[{"rid":"win-x64","runs-on":["windows-2025"],"oracles":"smoke"}]') }}
+        include: ${{ fromJSON((github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/avalonia-net10-native-port') && '[{"rid":"win-x64","runs-on":["windows-2025"],"oracles":"full"},{"rid":"win-arm64","runs-on":["windows-11-arm"],"oracles":"smoke"},{"rid":"osx-arm64","runs-on":["macos-15"],"oracles":"smoke"}]' || '[{"rid":"win-x64","runs-on":["windows-2025"],"oracles":"smoke"}]') }}
     defaults:
       run:
         shell: bash

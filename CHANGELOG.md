@@ -45,4 +45,4 @@ DiffBeacon はまだ独自の版を公開していません。リポジトリ内
 - 壊れた表示メニューの設定で起動したときは、既定の表示で始め、設定ファイルを書き換えないようにしました。
 - 一部の画面で、フォルダー一覧・表・Hex の表示が最小ウィンドウや多数のタブで重なる不具合を直しました。
 
-[Unreleased]: https://github.com/1llum1n4t1s/DiffBeacon/commits/master
+[Unreleased]: https://github.com/1llum1n4t1s/DiffBeacon/commits/main
