@@ -245,13 +245,18 @@ public static partial class FolderOperations
     private static async Task RequireReplacedAsync(string root, IReadOnlyList<FolderMoveReplacedItem> items,
         FolderCopyLimits limits, CopyBudget budget, CancellationToken token)
     {
+        // Unixの属性は先頭が.の名前をHiddenにするため、退避名へ改名した起点はその分を含めて照合する。
+        var dotName = !OperatingSystem.IsWindows() && Path.GetFileName(root).StartsWith('.');
+        FolderCopySnapshot Expected(FolderMoveReplacedItem item) => dotName && item.RelativePath.Length == 0
+            ? item.Snapshot with { Attributes = (item.Snapshot.Attributes & ~FileAttributes.Normal) | FileAttributes.Hidden }
+            : item.Snapshot;
         var actual = ReadReplacedTree(root, limits, token);
         if (actual.Count != items.Count || actual.Where((item, index) =>
-                !item.Relative.Equals(items[index].RelativePath, PathComparison) || item.Snapshot != items[index].Snapshot).Any())
+                !item.Relative.Equals(items[index].RelativePath, PathComparison) || item.Snapshot != Expected(items[index])).Any())
             throw new IOException($"確認後に移動先の状態が変わっています: {root}");
         foreach (var item in items)
             if (item.Streams is { } streams)
-                await RequireFileStreamsAsync(ReplacedPath(root, item.RelativePath), item.Snapshot, streams,
+                await RequireFileStreamsAsync(ReplacedPath(root, item.RelativePath), Expected(item), streams,
                     streams.SupportsNamedStreams, budget, token).ConfigureAwait(false);
     }
 

@@ -92,7 +92,7 @@ public sealed partial class MainWindow
     {
         var (selected, options, _) = ReadPackagingDialog(dialog);
         ObjectDisposedException.ThrowIf(_temporaryPackagesClosed, this);
-        _temporaryPackageDirectory ??= Path.Join(Path.GetTempPath(), "DiffBeacon-package-" + Guid.NewGuid().ToString("N"));
+        _temporaryPackageDirectory ??= Path.Join(PhysicalTemporaryRoot(), "DiffBeacon-package-" + Guid.NewGuid().ToString("N"));
         // 外部で消されても使い続けられるよう毎回作る。既にあれば何もしない。
         if (OperatingSystem.IsWindows()) Directory.CreateDirectory(_temporaryPackageDirectory);
         else Directory.CreateDirectory(_temporaryPackageDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -105,6 +105,19 @@ public sealed partial class MainWindow
             return path;
         }
         finally { if (_temporaryPackagesClosed) DeleteTemporaryPackages(); }
+    }
+
+    // 包装はリンクを含むパスを拒否するが、macOSのOS一時置き場は/var→/private/varのリンクを経るため、実体のパスを使う。
+    private static string PhysicalTemporaryRoot()
+    {
+        var full = Path.GetFullPath(Path.GetTempPath());
+        var current = Path.GetPathRoot(full)!;
+        foreach (var part in full[current.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var next = new DirectoryInfo(Path.Join(current, part));
+            current = next.LinkTarget is null ? next.FullName : next.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
+        }
+        return current;
     }
 
     private (int[] Selected, ComparisonPackageOptions Options, bool CopyToClipboard) ReadPackagingDialog(Window dialog)

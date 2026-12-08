@@ -131,7 +131,8 @@ internal static class ArchiveSourceScenarios
         var productsPath = Path.Combine(work, "products.json"); File.WriteAllText(productsPath, JsonSerializer.Serialize(products));
         var proofPath = Path.Combine(work, "independent-proof.json");
         var start = new ProcessStartInfo(python) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "-X", "utf8", Path.Combine(root, "regenerate.py"), "--proof", proofPath, "--products", productsPath }) start.ArgumentList.Add(argument);
+        // -Bは、固定入力のフォルダーへ__pycache__を作らないため。
+        foreach (var argument in new[] { "-B", "-X", "utf8", Path.Combine(root, "verify_products.py"), "--proof", proofPath, "--products", productsPath }) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var stdoutTask = process.StandardOutput.ReadToEndAsync(); var stderrTask = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
