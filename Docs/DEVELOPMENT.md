@@ -140,13 +140,13 @@ Invoke-DevPowerShell -NoProfile -File build/Compact-Evidence.ps1 -SourcePath "$p
 
 画像HTMLは `--report-project INPUT_PROJECT OUTPUT_HTML [--entry N] [--left-frame N [--middle-frame N] --right-frame N] [--threshold X]` で生成する。番号・閾値は画像比較にだけ指定でき、保存した画像設定を既定として使う。画像設定を省略した既存プロジェクトは全同番号フレームと閾値0。明示したCLI指定が保存設定より優先する。限定E2Eは `--image-reports-only`、契約は [画像の説明](IMAGE-VIEWER.md) と [E2Eの手順](../tests/DiffBeacon.E2E/README.md) を参照する。
 
-GNU既定算法の原本参照は `pwsh -NoProfile -File build/Generate-LegacyGnuReference.ps1` で採取する。[原本とadapterの境界](../build/LegacyGnuReference/README.md)を確認する。`--gnu-line-script INPUT_JSON [--max-work N]` は入力 `{ "left": [同値クラスID], "right": [同値クラスID], "classCount": ID上限 }` から変更scriptを返す開発用CLI。原本の入力変換と算法を分けて照合する限定E2Eは `--gnu-line-only`、通常文書比較の元bytesからの接続検証は `--gnu-text-only` を使う。表の復号キーへの接続は `--gnu-table-only` で原本143ケースのCLI/HTMLと共有予算を照合する。これらは全体E2Eにも含める。通常 `--compare` は `lineWorkUsed`・`lineFallback`・`lineFallbackReason` と全元行を返す。予算契約は [Core README](../Src/DiffBeacon.Core/README.md#テキスト比較と保存) を参照する。
+GNU既定算法の原本参照は固定した採取結果を使う（[出典と照合範囲](../tests/Fixtures/GnuLines/README.md)）。再採取の道具は削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。`--gnu-line-script INPUT_JSON [--max-work N]` は入力 `{ "left": [同値クラスID], "right": [同値クラスID], "classCount": ID上限 }` から変更scriptを返す開発用CLI。原本の入力変換と算法を分けて照合する限定E2Eは `--gnu-line-only`、通常文書比較の元bytesからの接続検証は `--gnu-text-only` を使う。表の復号キーへの接続は `--gnu-table-only` で原本143ケースのCLI/HTMLと共有予算を照合する。これらは全体E2Eにも含める。通常 `--compare` は `lineWorkUsed`・`lineFallback`・`lineFallbackReason` と全元行を返す。予算契約は [Core README](../Src/DiffBeacon.Core/README.md#テキスト比較と保存) を参照する。
 
 必要環境は.NET SDK 11.0.100（runtime 11.0.0、TFM `net11.0`）とPowerShell 7。UIはAvalonia 12.1.6。CIの発行・Z参照デコーダ・macOS参照ビルドは `dotnet run --project build/DiffBeacon.BuildTool/DiffBeacon.BuildTool.csproj -c Release -- publish|z-reference|mac-reference` を使う。アーカイブE2Eの独立検証にはPython 3（CIは3.13）も使い、pipパッケージは不要。Pythonはアプリの実行・発行依存ではない。正規のソースディレクトリ名は`Src`であり、macOSでもこの大文字小文字を維持する。通常ビルドは旧C++プロジェクトやsubmoduleに依存しない。
 
 TAR.Zのwriter出力は検証専用の公式ncompressで独立に復号する。Windows／macOSの各hostで `& ./build/Dev.ps1 -WorkDirectory $runRoot -Tool z-reference` を実行し、E2Eへ `--z-reference <生成したncompress.exeまたはncompressの絶対パス>` を渡す。Windowsは既存MSVC、macOSは既存clangを使い、固定した原本SHAとcompiler／decoderのSHA・引数・終了コードを生成先へ記録する。通常.NET build・製品起動・発行物にCやcompilerを追加しない。限定 `--tar-z-only`、第二decoderの指定、固定39原本の出典と再生成は[TAR.Z fixture](../tests/Fixtures/Archives/TarZ/README.md)を参照する。CIは全体E2Eにこの独立decoderを指定し、build proofもverification artifactへ保存する。
 
-表行対応の元関数fixtureの再採取スクリプト `build/Generate-LegacyLineReference.ps1` は外部Tempへの出力対応が未実装で、repo内の旧生成先だけを許可するため、現行の作業出力規約では実行を停止する。通常経路の操作例には含めない。元関数の出典・抽出・buffer adapter・固定コンパイラパスと採取範囲は[fixtureの出典](../tests/Fixtures/LineAlignment/README.md)を参照する。採取用のMSVC・SDK・ICUと同スクリプトはアプリの通常buildや実行依存に含めない。
+表行対応の元関数fixtureの再採取スクリプトは削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。元関数の出典・抽出・buffer adapter・固定コンパイラパスと採取範囲は[fixtureの出典](../tests/Fixtures/LineAlignment/README.md)を参照する。採取用のMSVC・SDK・ICUはアプリの通常buildや実行依存に含めない。
 
 ```powershell
 $runRoot = Join-Path $workRoot ('verify-' + [guid]::NewGuid().ToString('N'))

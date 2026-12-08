@@ -1,5 +1,2 @@
 name: "My CodeQL config"
-paths-ignore:
-  - 'Externals/boost/**'
-  - 'Externals/poco/**'
 
