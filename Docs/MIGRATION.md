@@ -1275,7 +1275,7 @@ Release buildは警告0・エラー0、通常版の限定E2Eは1,118成功・0�
 
 位置ずらし対応のSHA `d0644bcbf04ff12ba2dfd44ef2a4af275679b956` は [4構成のGitHub Actions](https://github.com/1llum1n4t1s/DiffBeacon/actions/runs/36941324269) と [CodeQL](https://github.com/1llum1n4t1s/DiffBeacon/actions/runs/36941324655) が成功した。Windows両構成の全体E2Eは76780成功・0失敗・3skip、Mac両構成は76789成功・0失敗・2skip、headless UIは全構成3093成功・0失敗。原本の12ケース43状態と93画面、GUI HTML4画像、既存回転反転の14ケース124状態346画面を各構成の成果物へ独立照合した。8成果物はZIPのまま保持してentryを照合し、抽出はmanifestと代表PNGだけ、Native発行物・全体E2Eの一括展開は0 bytes。証拠は `artifacts/verification/image-copy-cli/ci-36941324269-summary.json` と `E:/DiffBeacon-artifacts/github/36941324269`。通常デスクトップ操作とMac署名・公証はこの検証に含めない。
 
-この変更は新しい比較アプリの実装と Native AOT 発行経路の追加であり、旧 WinMerge の全機能との互換性を完了したものではない。旧 C++ / MFC の `Src/Merge.rc` と各実装は残っているが、新しい `DiffBeacon.slnx` の通常ビルド経路には含まれない。旧機能の存在と、新しいアプリで実装・検証された機能を区別する。
+この変更は新しい比較アプリの実装と Native AOT 発行経路の追加であり、旧 WinMerge の全機能との互換性を完了したものではない。旧 C++ / MFC の `Src/Merge.rc` と各実装は現行ツリーから削除済みで、`DiffBeacon.slnx` のビルドは使わない。旧機能の存在と、新しいアプリで実装・検証された機能を区別する。
 
 画像の行・列整列、逆座標と構造コピーをGUI・通常CLI・プロジェクト設定・単体／包装HTMLへ接続した。原本58ケース304状態の全ghost画素・座標対応・コピー・Undo／Redo・位置と方向・原画PNGを照合し、強調の別原本12ケース146状態で通常／選択削除色、透明実画素、alpha0/.3/.7/1を検証する。最新通常DLLの限定E2Eは9110成功・0失敗・0skip、headless UIは7513成功・0失敗、Release buildは警告0・エラー0。GUIの固定alpha .7は原本12ケース62状態を実Bitmap全BGRAへ照合し、最小ウィンドウのモード選択とPNG保存も確認した。通常デスクトップと、GUIのalpha0/.3/1選択はこの検証に含まない。証拠は `E:/DiffBeacon-artifacts/local/image-insertions/integration-managed-4` と `integration-ui-3`。全体E2Eは通常DLL145951成功・0失敗・10skip、Windows x64 Native AOT145996成功・0失敗・3skip。Native AOTの発行は警告0・エラー0、headless UIは7513成功・0失敗で通常DLLと画像観測SHAが一致した。全体E2Eの入力・出力・ログは全ファイルSHA-256照合済みZIPで保持し、展開分を除去する。変更後のGitHub初回検証（commit `5194e6e9c`、run `36952571103`）はWindows x64成功、CodeQL成功、Mac両RID失敗。Mac ARM64はAOTコンパイル後の自己検証で入力属性の期待値が不正なため失敗した。対象PNGのSHAは原本と一致する。検証のNormal／ReadOnly併用を修正し、設定後のOS属性と読取り専用フラグを確認する。GUI検証の修正後（commit `40648ef6a`、run `36954000118`）はWindows両RIDとCodeQLが成功し、Mac両RIDは失敗した。Mac ARM64の自己検証7539成功・0失敗を確認したが、E2Eに同じ属性期待値の不備が残り2件失敗した。E2Eも設定後の実属性を保存する方法へ修正し、次の変更SHAで4RIDを再検証する。
 
@@ -1688,7 +1688,7 @@ runには`DiffBeacon-<RID>`発行物と`verification-<RID>`の入力・ログ・
 | `origin/Release/v2.16.58.2` (`8221725`) | 最終バイト・フィルター・比較中のソート・隠し行などの回帰条件を参照するため保持 |
 | `feature/convert-toolbar-icons-to-svg` / `fix/manual-localization-parameters` / `per-monitor-dpi-aware` | 旧MFC/DPI/DocBook固有。新Avaloniaの通常経路で使わず、ローカルのremote-tracking参照を削除。GitHub上のブランチは削除していない |
 
-旧`Src`、プラグイン、翻訳、シェル拡張・インストーラーのC++実装は未移植項目の根拠として保持する。通常の入口は`DiffBeacon.slnx`だけで、旧ルートsolution・ビルドcmd・`.gitmodules`・13トップレベルsubmoduleの作業ディレクトリは除去した。Git内部のsubmoduleオブジェクトは履歴復旧用に残る。残した旧実装は対応表の未完了項目が移植・対象OSで検証できた時点で除去する。
+旧`Src`のC++実装、プラグイン、シェル拡張・インストーラーは現行ツリーから削除し、コミット `1e20ea61e` の git 履歴を未移植項目の根拠にする。残すのは、製品が実行時に使う`Src/res`と`Translations/WinMerge`、移植コードのライセンス文（`Src/COPYING`、`Externals/xdiff/COPYING`）、`Docs/Users/Contributors.txt`、テストが照合する`tests/Fixtures`内の原本。通常の入口は`DiffBeacon.slnx`だけで、旧ルートsolution・ビルドcmd・`.gitmodules`・13トップレベルsubmoduleの作業ディレクトリは除去した。Git内部のsubmoduleオブジェクトは履歴復旧用に残る。
 
 標準プロバイダーの厳密な対象・上限・意味的な制限は [README](../Src/DiffBeacon.Providers/README.md) に記載する。
 

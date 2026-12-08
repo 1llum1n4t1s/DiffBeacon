@@ -16,7 +16,7 @@
 
 原本 source/slice・GPL COPYING・adapter・provenance・観測あり／なし同値記録・採取 status と独立reader結果を `original/` に保持します。採取時の全プロセスとinputは `artifacts/local/folder-threeway-next/original-full34/capture-attempt-002`、別観測なし採取は `capture-attempt-003-plain` に保持されています。固定fixtureは前者のgoldenをbyteコピーし、全採取プロセスログを固定fixtureへ重複展開していません。後者との同値は `observer-equivalence.json` に記録されています。
 
-再採取は `original/compile.ps1 -Compile -Output <original内の新attempt>`、`original/capture.py --run --executable <新attempt/producer.exe> --output <original内の新capture>`、`original/verify.py --output <新capture>` で行います。PowerShell 7、Python、既存MSVCとrepo内の旧sourceを必要とします。通常.NET build/E2EはC/C++を呼びません。採取の実stdout以外からgoldenを更新しないでください。
+採取原本は `original/` の写しと、写しの無いものを元の相対パスで置いた `original/source/` にあり、`verify.py` はこれらを `provenance.json` のSHAとsliceへ照合します。`original/compile.ps1`・`original/producer.cpp`・`original/verify.py` は採取時の記録（SHA固定）で、削除済みの旧ツリーのパスを読むため現行ツリーでは実行できません。再採取する場合はコミット `1e20ea61e` の旧ソースを使います。通常.NET build/E2EはC/C++を呼びません。採取の実stdout以外からgoldenを更新しないでください。
 
 恒久E2Eは `FolderThreeWayScenarios.RunAsync`。実CLI `--directory LEFT RIGHT --middle MIDDLE`、6方向×all/diffの `--folder-sync`、第三root保護、content予算拒否を別プロセスで実行します。GUIは `--self-test OUTPUT --folder-threeway-only` を別起動し、`verify.py FIXTURE WORK` が固定原本、実stdout、全入力／出力bytes、16 GUIコピー、PNGの全chunk CRC・zlib・寸法を独立照合します。成果物には `commands.json`、stdout/stderr、前後snapshot、PNG、`independent-process.json` と独立照合結果を保持します。
 

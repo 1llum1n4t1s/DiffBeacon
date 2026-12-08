@@ -13,7 +13,7 @@ on:
   schedule:
     - cron: '0 18 * * 0'
   push:
-    # 製品・検証・CIに影響しない変更（文書、旧WinMergeの参照用ディレクトリ）ではCIを起動しない。
+    # 文書と、Src/DiffBeacon.* 以外のSrc・翻訳（本家から引き継いだ資産）だけの変更ではCIを起動しない。
     # 後勝ちなので、Src配下はDiffBeacon.*だけを対象へ戻す。fixtureのREADMEはSHA固定されているため除外しない。
     paths:
       - '**'
@@ -22,7 +22,6 @@ on:
       - '!Src/**'
       - 'Src/DiffBeacon.*/**'
       - '!Src/DiffBeacon.*/**/*.md'
-      - '!Plugins/**'
       - '!Translations/**'
   pull_request:
     # pushと同じ対象。YAMLアンカーに頼らず明示的に複製する。
@@ -33,7 +32,6 @@ on:
       - '!Src/**'
       - 'Src/DiffBeacon.*/**'
       - '!Src/DiffBeacon.*/**/*.md'
-      - '!Plugins/**'
       - '!Translations/**'
 
 permissions:

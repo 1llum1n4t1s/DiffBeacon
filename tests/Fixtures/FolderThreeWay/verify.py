@@ -68,13 +68,10 @@ def verify(fixture, work):
         require(len(body) == item["bytes"] and sha(body) == item["sha256"].upper(), "original harness manifest " + item["path"])
     require(read(original / "capture-status.json")["complete"], "original capture complete")
     require(read(original / "capture-reader.json")["complete"], "original independent acceptance")
-    # 原文copy/sliceはrepo原本へbyte照合。採取済みgoldenを再生成しない。
-    repo = fixture.parents[2]
+    # 原本はfixture内（copy、無ければ original/source/<元の相対パス>）をSHAとsliceで照合。採取済みgoldenを再生成しない。
     for item in read(original / "provenance.json"):
-        body = (repo / item["source"]).read_bytes()
+        body = (original / (item["copy"] if "copy" in item else "source/" + item["source"])).read_bytes()
         require(sha(body) == item["sourceSha256"].upper(), "upstream source SHA " + item["source"])
-        if "copy" in item:
-            require((original / item["copy"]).read_bytes() == body, "source copy bytes")
         if "slice" in item:
             expected = b"".join(body.splitlines(keepends=True)[item["first"] - 1:item["last"]])
             if "byteStart" in item:

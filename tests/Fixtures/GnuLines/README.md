@@ -26,7 +26,7 @@ table-*は旧表保存のESC化に合うbytesを手書きした採取入力で�
 
 ## 出典・再採取・ライセンス
 
-再採取は `pwsh -NoProfile -File build/Generate-LegacyGnuReference.ps1`。通常アプリbuildには原本GNU採取exeを組み込まない。詳細は [採取harness README](../../../build/LegacyGnuReference/README.md) と `artifacts/verification/gnu-line/reproduced/metadata.json`。
+採取scriptと採取harness（`build/Generate-LegacyGnuReference.ps1`、`build/LegacyGnuReference/README.md`）は現行ツリーから削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。下表の原本とadapterは [FolderThreeWayの原本保管](../FolderThreeWay/original/source/) に元の相対パスで残る。通常アプリbuildには原本GNU採取exeを組み込まない。採取記録は `artifacts/verification/gnu-line/reproduced/metadata.json`。
 
 - source commit: `118f76461e58f45e4894512c71d9fcd14ed095b5`
 - Windows `Microsoft Windows NT 10.0.26300.0`、win-x64、CRT locale=C

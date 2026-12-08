@@ -64,7 +64,7 @@ def main():
     preparation = load(BASE/'property-preparation-source.json')
     req(len(preparation) == 3, 'three source-only property preparation spans')
     for evidence in preparation:
-        source = (repo/evidence['path']).read_bytes()
+        source = (repo/'tests/Fixtures/FolderProviderNull/source'/evidence['path']).read_bytes()
         span = b''.join(source.splitlines(keepends=True)[evidence['startLine']-1:evidence['endLine']])
         req(sha(source) == evidence['sourceSha256'] and sha(span) == evidence['spanSha256'] and span == evidence['spanUtf8'].encode('utf-8'), 'separate source-only property preparation '+evidence['path'])
     runner = load(BASE/'runner-source.json')

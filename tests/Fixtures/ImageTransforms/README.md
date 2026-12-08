@@ -2,7 +2,7 @@
 
 正本は WinMerge/winimerge v1.0.54、revision `da639cdfaeca87aaad0eaceec509afa11ad61421` の配布x64 DLL。DLL SHA256 `36F2A726C34A2323D2E569903B4F1DC6C28ABF1C10447006335F2785FC511BA6`。Windowless public APIで原本のrotate/flip→CopyDiffAll→Undo/Redo→SaveImageAsを呼び、GetPixelColorで全BGRAを取得した観測を要約する。DLL・exe・大量の原本artifactはこのfixtureへ複製しない。
 
-入力PNGと抽出utilityは自作CC0（[LICENSE.txt](LICENSE.txt)）。WinIMerge由来の原本はGPLv2、canonical licenseは [ImageRegions/LICENSE.txt](../ImageRegions/LICENSE.txt)（SHA `D3533C10B656BEC2782600B05B471ABE3AC916E228B27929CDA1F83C49D7E7A5`）。public header blob `d5c1a0c0bcf463fd7ef3237b18e4b7a60b4853fa`、header SHA `597902D5FFBE8585524C86C41E73032C607E42E04E65F90F0441E521F84DB4F4`。採取環境の `build/WinIMergeDllReference/WinIMergeLib.h` のbytesへblob検証を行い、新コピーは作らない。このDLL採取helperは通常build・固定fixture E2Eに不要で、今回の製品変更へ同梱しない。
+入力PNGと抽出utilityは自作CC0（[LICENSE.txt](LICENSE.txt)）。WinIMerge由来の原本はGPLv2、canonical licenseは [ImageRegions/LICENSE.txt](../ImageRegions/LICENSE.txt)（SHA `D3533C10B656BEC2782600B05B471ABE3AC916E228B27929CDA1F83C49D7E7A5`）。public header blob `d5c1a0c0bcf463fd7ef3237b18e4b7a60b4853fa`、header SHA `597902D5FFBE8585524C86C41E73032C607E42E04E65F90F0441E521F84DB4F4`。採取環境の `build/WinIMergeDllReference/WinIMergeLib.h` のbytesへblob検証を行い、新コピーは作らない。このDLL採取helperは通常build・固定fixture E2Eに不要で、今回の製品変更へ同梱しない。`build/WinIMergeDllReference/` は現行ツリーから削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。再抽出にはこのディレクトリの復元が必要。
 
 原本範囲はoffset0、挿入削除NONE、静止3×2 BGRAの6pixels、角度0/90/180/270、horizontal/vertical flip。各pixel alphaは0/1/127/128/254/255、alpha0 hiddenRGBも含む。rawへ水平flip→垂直flip→反時計回り回転の表示順。raw保存・共有Undo/Redo・dirtyを維持する。内部regiongrid/op/rect/historycounterは公開観測がないためgoldenに作らない。
 

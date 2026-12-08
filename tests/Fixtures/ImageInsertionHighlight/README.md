@@ -24,7 +24,7 @@ state pane の `bgraHex` は原本 `SaveDiffImageAs` の全canvas強調PNGを独
 
 ## 原本・ライセンス・再生成
 
-原本根拠は [ImgDiffBuffer.hpp](../ImageRegions/reference-source/ImgDiffBuffer.hpp) の507～510 (色)、563～566 (強調前画素)、1888～1964 (透明画素の色選択とMarkDiff)。公式配布物・固定公開header・GPL／FreeImageの由来は [DLL採取手順](../../../build/WinIMergeDllReference/README.md) を参照する。観測・採取コードは [GPL-2.0-or-later](LICENSE.txt)。入力はこの採取用に自作した極小PNGで、CC0-1.0として提供する。
+原本根拠は [ImgDiffBuffer.hpp](../ImageRegions/reference-source/ImgDiffBuffer.hpp) の507～510 (色)、563～566 (強調前画素)、1888～1964 (透明画素の色選択とMarkDiff)。公式配布物・固定公開header・GPL／FreeImageの由来はDLL採取手順（`build/WinIMergeDllReference/README.md`。現行ツリーから削除済みで、コミット `1e20ea61e` の git 履歴で参照できる）を参照する。下の再採取は、この削除済みディレクトリを復元しないと実行できない。観測・採取コードは [GPL-2.0-or-later](LICENSE.txt)。入力はこの採取用に自作した極小PNGで、CC0-1.0として提供する。
 
 Windows x64、MSVC14.51.36231、Windows SDK10.0.28000.0、Python標準ライブラリだけを使用する。`capture.py` と `state-function.cpp.txt` を `E:/DiffBeacon-artifacts/reference/image-insertion-highlight-v1.0.54/` に配置する。既存の固定 `build/WinIMergeDllReference/generate-reference.py` と公開header、固定配布DLL、`E:/DiffBeacon-artifacts/reference/image-transforms-v1.0.54/transform-probe.cpp` を再利用する。採取の二回は空のrun4/run5が必要で、既存runは上書きしない。
 
