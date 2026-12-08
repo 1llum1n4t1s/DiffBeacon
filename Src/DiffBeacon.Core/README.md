@@ -1,5 +1,7 @@
 # DiffBeacon.Core
 
+> この文書が引用している旧ソースの一部は削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。
+
 一般行変換式の`ReplaceWithList(source,listOrPath)`はcompiled regexと文字列replacementの二要素pairだけを適用し、inlineの文字列pattern pairを無視します。`RegexReplaceWithList`はcompiled regexと文字列patternの両方を受理します。ルールは逐次適用し、引数はsource・listの順に先行評価します。sourceの直下配列要素を一段だけ変換し、noneは保持、ほかの要素は既存serializerで文字列化します。正規表現は既存の有限時間backend・case directive・capture展開・zero-width進行を使います。任意PCRE互換や、公開できないtyped regex原典の直接観測は主張しません。
 
 pathは`ILineTransformListEnvironment`でホストへ委譲し、Coreはfilesystemへアクセスしません。最適化後に文字列literalとなるpathはcompile時に一度だけ読み、動的pathと`@noopt`は評価ごとに読みます。リストはCR/LF/CRLF単位で、空行・先頭文字が`#`の行・TABなしの行を飛ばし、最初のTABを区切り、3列目以降を無視します。通常loaderはregex metacharacterをescapeしてcompileし、regex loaderは不正ruleを診断して飛ばします。固定原本とOS/encoding adapterの境界は[置換リストfixture](../../tests/Fixtures/LineTransformReplaceLists/README.md)を参照してください。

@@ -1,5 +1,7 @@
 # WinMerge の画面との対応（2026-11-19）
 
+> この文書が引用している旧ソースと本家画面の一部は削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。
+
 参照は `Docs/Manual/Japanese/screenshots/` の本家画面と、`Src/Merge.rc`、`Src/OptionsDiffColors.cpp`、`Src/res/ToolbarEnabled32.png`。色の数値は `WinMergeColors` が既定値を写している。
 
 | 要素 | 変更前 | 変更後 |

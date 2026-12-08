@@ -22,14 +22,7 @@ on:
       - '!Src/**'
       - 'Src/DiffBeacon.*/**'
       - '!Src/DiffBeacon.*/**/*.md'
-      - '!ArchiveSupport/**'
-      - '!ColorSchemes/**'
-      - '!Filters/**'
-      - '!Installer/**'
       - '!Plugins/**'
-      - '!ShellExtension/**'
-      - '!Testing/**'
-      - '!Tools/**'
       - '!Translations/**'
   pull_request:
     # pushと同じ対象。YAMLアンカーに頼らず明示的に複製する。
@@ -40,14 +33,7 @@ on:
       - '!Src/**'
       - 'Src/DiffBeacon.*/**'
       - '!Src/DiffBeacon.*/**/*.md'
-      - '!ArchiveSupport/**'
-      - '!ColorSchemes/**'
-      - '!Filters/**'
-      - '!Installer/**'
       - '!Plugins/**'
-      - '!ShellExtension/**'
-      - '!Testing/**'
-      - '!Tools/**'
       - '!Translations/**'
 
 permissions:
