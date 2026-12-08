@@ -84,20 +84,8 @@ internal static partial class HeadlessFolderCopyChecks
             foreach (var mode in new[] { "Folder", "Binary", "Image" }) StalePreparation(mode);
 
             foreach (var toRight in new[] { true, false }) foreach (var all in new[] { true, false }) ReviewNested(toRight, all);
-            MoveCase("success", ["a.bin"]);
-            MoveCase("right-to-left", ["a.bin"], direction: DirectoryCopyDirection.RightToLeft);
-            MoveCase("multiple-success", ["a.bin", "b.bin"]);
-            MoveCase("reject-existing-destination", ["a.bin"], existingDestination: true);
-            MoveCase("reject-directory", ["tree"], includeDirectory: true);
-            MoveCase("reject-shared-input", ["a.bin"], sharedInput: true);
-            MoveCase("source-changed-after-plan", ["a.bin"], changeAfterPlan: true);
-            MoveCase("partial-second-failure", ["a.bin", "b.bin", "c.bin"], failSecond: true);
-            MoveCase("filter-changed-after-hash", ["a.bin"], filterChangedAfterHash: true);
-            MoveCase("destination-appears-after-plan", ["a.bin"], destinationAppearsAfterHash: true);
-            MoveCase("partial-cancel-after-first", ["a.bin", "b.bin", "c.bin"], cancelAfterFirst: true);
-            if (OperatingSystem.IsWindows()) MoveCase("preserve-alternate-stream", ["a.bin"], preserveAlternateStream: true);
-            foreach (var direction in Enum.GetValues<DirectoryCopyDirection>())
-                MoveCase("threeway-" + direction, ["a.bin"], direction: direction, threeWay: true);
+            RunMoves(root, AddOwnedSession, Wait, CloseMessages, Report, screenshot, Activate, CloseCompletedCase,
+                () => confirmations++, moveObservations);
             if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS())
             {
                 TrashCase("selected-directory-moves-differing-files-only", ["tree"], includeTreeFile: true);
@@ -465,7 +453,7 @@ internal static partial class HeadlessFolderCopyChecks
                 {
                     passed = dependent.FolderListDependencyPaths.Contains(Path.GetFullPath(target));
                     Activate(pane); Select(pane, ["a.bin"]); Dialogs.ConfirmationShown = dialog => Answer(dialog, true);
-                    Click(pane, operation == "copy" ? "選択をすべてコピー →" : operation == "move" ? "選択ファイルを移動 →" : "左側の差分ファイルをゴミ箱へ");
+                    Click(pane, operation == "copy" ? "選択をすべてコピー →" : operation == "move" ? "選択項目を移動 →" : "左側の差分ファイルをゴミ箱へ");
                     var task = operation == "copy" ? pane.PendingFolderCopy : operation == "move" ? pane.PendingFolderMove : pane.PendingFolderTrash;
                     if (task is not null) Wait(task); else CloseMessages();
                     passed &= operation == "copy" ? pane.LastFolderCopyResult?.Succeeded != true : operation == "move" ? pane.LastFolderMoveResult?.Succeeded != true : pane.LastFolderTrashResult?.Succeeded != true;
@@ -634,168 +622,6 @@ internal static partial class HeadlessFolderCopyChecks
             if (checksCancellation) cancellationRows.Add((observation, cancellationStatus, cancellationPng, cancellationBefore, CaptureStreamMetadata(Path.GetDirectoryName(source)!)));
             pane.FolderPlanReady = null; pane.FolderOutputChecking = null; pane.DirectoryReadyForAdoption = null; Dialogs.ConfirmationShown = null;
             Trace("case-complete", name); CloseCompletedCase(name);
-        }
-
-        void MoveCase(string name, string[] selected, bool existingDestination = false, bool includeDirectory = false,
-            bool sharedInput = false, bool changeAfterPlan = false, bool failSecond = false,
-            DirectoryCopyDirection direction = DirectoryCopyDirection.LeftToRight, bool threeWay = false,
-            bool filterChangedAfterHash = false, bool destinationAppearsAfterHash = false,
-            bool cancelAfterFirst = false, bool preserveAlternateStream = false)
-        {
-            var location = Path.Combine(root, "move-" + name);
-            var left = Path.Combine(location, "left"); var middle = Path.Combine(location, "middle"); var right = Path.Combine(location, "right");
-            var sourceSide = DirectorySideMapping.GetSides(direction).Source;
-            var destinationSide = DirectorySideMapping.GetSides(direction).Destination;
-            if (!threeWay && direction is not (DirectoryCopyDirection.LeftToRight or DirectoryCopyDirection.RightToLeft))
-                throw new InvalidOperationException("Two-way move case has a three-way direction.");
-            var roots = new Dictionary<DirectorySide, string>
-            {
-                [DirectorySide.Left] = left, [DirectorySide.Middle] = middle, [DirectorySide.Right] = right
-            };
-            var includedSides = threeWay ? Enum.GetValues<DirectorySide>() : new[] { DirectorySide.Left, DirectorySide.Right };
-            foreach (var side in includedSides)
-                Directory.CreateDirectory(roots[side]);
-            var sourceRoot = roots[sourceSide]; var destinationRoot = roots[destinationSide];
-            foreach (var relative in selected.Where(path => path != "tree"))
-            {
-                var source = Path.Combine(sourceRoot, relative); Directory.CreateDirectory(Path.GetDirectoryName(source)!);
-                var bytes = new byte[] { relative == "a.bin" ? (byte)0x11 : relative == "b.bin" ? (byte)0x22 : (byte)0x33 };
-                File.WriteAllBytes(source, bytes); File.SetLastWriteTimeUtc(source, FixedTime);
-                if (preserveAlternateStream && relative == "a.bin") File.WriteAllBytes(source + ":move-stream", [0x5a, 0xa5]);
-                if (existingDestination && relative == "a.bin")
-                {
-                    var destination = Path.Combine(destinationRoot, relative); File.WriteAllBytes(destination, [0x44]);
-                    File.SetLastWriteTimeUtc(destination, FixedTime);
-                }
-            }
-            if (includeDirectory)
-            {
-                Directory.CreateDirectory(Path.Combine(sourceRoot, "tree")); Directory.CreateDirectory(Path.Combine(destinationRoot, "tree"));
-                File.WriteAllBytes(Path.Combine(sourceRoot, "tree", "leaf.bin"), [0x55]);
-                File.WriteAllBytes(Path.Combine(destinationRoot, "tree", "leaf.bin"), [0x66]);
-                File.SetLastWriteTimeUtc(Path.Combine(sourceRoot, "tree", "leaf.bin"), FixedTime);
-                File.SetLastWriteTimeUtc(Path.Combine(destinationRoot, "tree", "leaf.bin"), FixedTime);
-            }
-            foreach (var side in includedSides)
-                Directory.SetLastWriteTimeUtc(roots[side], FixedTime);
-            var filter = filterChangedAfterHash ? Path.Combine(location, "rules.flt") : null;
-            if (filter is not null) File.WriteAllText(filter, "def: include\n## original\n", new System.Text.UTF8Encoding(false));
-            var pane = AddOwnedSession(); pane.ApplyProject(new() { Mode = "Folder", LeftPath = left,
-                BasePath = threeWay ? middle : "", RightPath = right, FileFilterPath = filter ?? "" });
-            Wait(pane.ComparePathsAsync()); Activate(pane);
-            if (sharedInput)
-            {
-                var shared = AddOwnedSession(); var external = Path.Combine(location, "external.bin"); File.WriteAllBytes(external, [0x77]);
-                shared.ApplyProject(new() { Mode = "Binary", LeftPath = Path.Combine(sourceRoot, "a.bin"), RightPath = external });
-                Wait(shared.ComparePathsAsync()); Activate(pane);
-            }
-            var beforeLeft = Snapshot(left); var beforeMiddle = threeWay ? Snapshot(middle) : null; var beforeRight = Snapshot(right);
-            var beforeSource = Snapshot(sourceRoot); var beforeDestination = Snapshot(destinationRoot);
-            var confirmed = false; FolderMovePlan? plan = null; FolderMoveResult? result = null;
-            var sourceChecks = 0; var destinationChecks = 0;
-            pane.FolderMovePlanReady = value => plan = value;
-            if (changeAfterPlan) pane.FolderMoveExecutionStarting = _ =>
-            {
-                var source = Path.Combine(sourceRoot, "a.bin");
-                File.WriteAllBytes(source, [0x99]); File.SetLastWriteTimeUtc(source, FixedTime);
-            };
-            if (failSecond || filterChangedAfterHash || cancelAfterFirst) pane.FolderMoveSourceChecking = path =>
-            {
-                if (failSecond && PathEquals(path, Path.Combine(sourceRoot, "b.bin"))
-                    && !File.Exists(Path.Combine(sourceRoot, "a.bin")))
-                    throw new IOException("検証用に2件目の移動を拒否しました。");
-                if (filterChangedAfterHash && PathEquals(path, Path.Combine(sourceRoot, "a.bin")) && ++sourceChecks == 2)
-                    File.WriteAllText(filter!, "def: include\n## changed after content check\n", new System.Text.UTF8Encoding(false));
-                if (cancelAfterFirst && PathEquals(path, Path.Combine(sourceRoot, "b.bin"))
-                    && !File.Exists(Path.Combine(sourceRoot, "a.bin"))) pane.InvalidateFolderCopy();
-            };
-            if (destinationAppearsAfterHash) pane.FolderMoveDestinationChecking = path =>
-            {
-                if (PathEquals(path, Path.Combine(destinationRoot, "a.bin")) && ++destinationChecks == 2)
-                    File.WriteAllBytes(Path.Combine(destinationRoot, "a.bin"), [0x66]);
-            };
-            Dialogs.ConfirmationShown = dialog => { confirmations++; confirmed = true; Answer(dialog, true); };
-            Select(pane, selected);
-            if (threeWay) pane.FolderActionRoot.GetVisualDescendants().OfType<ComboBox>().Single(combo => combo.Name == "FolderCopyDirection").SelectedIndex = (int)direction;
-            var moveButton = threeWay ? "選択ファイルを移動" : direction == DirectoryCopyDirection.RightToLeft ? "← 選択ファイルを移動" : "選択ファイルを移動 →";
-            Click(pane, moveButton);
-            if (pane.PendingFolderMove is { } pending) Wait(pending); else CloseMessages();
-            result = pane.LastFolderMoveResult;
-            var afterLeft = Snapshot(left); var afterMiddle = threeWay ? Snapshot(middle) : null; var afterRight = Snapshot(right);
-            var afterSource = Snapshot(sourceRoot); var afterDestination = Snapshot(destinationRoot);
-            var unchanged = beforeLeft.SequenceEqual(afterLeft) && beforeRight.SequenceEqual(afterRight)
-                && (beforeMiddle is null || beforeMiddle.SequenceEqual(afterMiddle!));
-            var movedOne = result is { Succeeded: true, MutationOccurred: true, MovedCount: 1 }
-                && !File.Exists(Path.Combine(sourceRoot, "a.bin"))
-                && File.ReadAllBytes(Path.Combine(destinationRoot, "a.bin")).SequenceEqual(new byte[] { 0x11 });
-            if (name == "success" || name == "right-to-left")
-            {
-                var expectedStatus = destinationSide == DirectorySide.Right ? DirectoryDifferenceKind.RightOnly : DirectoryDifferenceKind.LeftOnly;
-                var buttonEnabled = pane.FolderCommandButton(moveButton).IsEnabled;
-                Report("Folder move successful actual button and recompare " + name, movedOne
-                    && pane.FolderCopyStatusText.StartsWith("移動結果: 移動 1 件", StringComparison.Ordinal)
-                    && List(pane).Items.OfType<DirectoryEntry>().Single(entry => entry.RelativePath == "a.bin").Status == expectedStatus);
-                Report("Folder move restores controls " + name, buttonEnabled && List(pane).IsEnabled);
-            }
-            else if (name == "multiple-success")
-                Report("Folder move moves every selected file", result is { Succeeded: true, MutationOccurred: true, MovedCount: 2 }
-                    && new[] { "a.bin", "b.bin" }.All(file => !File.Exists(Path.Combine(sourceRoot, file)) && File.Exists(Path.Combine(destinationRoot, file))));
-            else if (existingDestination)
-                Report("Folder move rejects existing destination before confirmation", !confirmed && result is null && unchanged);
-            else if (includeDirectory)
-                Report("Folder move rejects selected directory before confirmation", !confirmed && result is null && unchanged);
-            else if (sharedInput)
-                Report("Folder move protects another tab input", !confirmed && result is null && unchanged);
-            else if (changeAfterPlan)
-                Report("Folder move rechecks changed source before mutation", confirmed && result is { Succeeded: false, MutationOccurred: false }
-                    && File.ReadAllBytes(Path.Combine(sourceRoot, "a.bin")).SequenceEqual(new byte[] { 0x99 })
-                    && beforeDestination.SequenceEqual(afterDestination));
-            else if (failSecond)
-            {
-                var moved = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "a.bin")?.Status == FolderMoveEntryStatus.Moved;
-                var failed = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "b.bin")?.Status == FolderMoveEntryStatus.Failed;
-                var pendingEntry = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "c.bin")?.Status == FolderMoveEntryStatus.NotExecuted;
-                Report("Folder move reports partial mutation and protects remaining files", confirmed && result is { Succeeded: false, Cancelled: false, MutationOccurred: true }
-                    && moved && failed && pendingEntry
-                    && !File.Exists(Path.Combine(sourceRoot, "a.bin")) && File.ReadAllBytes(Path.Combine(destinationRoot, "a.bin")).SequenceEqual(new byte[] { 0x11 })
-                    && File.Exists(Path.Combine(sourceRoot, "b.bin")) && File.Exists(Path.Combine(sourceRoot, "c.bin"))
-                    && !File.Exists(Path.Combine(destinationRoot, "b.bin")) && !File.Exists(Path.Combine(destinationRoot, "c.bin")));
-            }
-            else if (filterChangedAfterHash)
-                Report("Folder move cancels when filter changes during content validation", confirmed && result is { Succeeded: false, Cancelled: true, MutationOccurred: false } && unchanged);
-            else if (destinationAppearsAfterHash)
-                Report("Folder move preserves destination that appears before rename", confirmed && result is { Succeeded: false, MutationOccurred: false }
-                    && File.Exists(Path.Combine(sourceRoot, "a.bin")) && File.ReadAllBytes(Path.Combine(destinationRoot, "a.bin")).SequenceEqual(new byte[] { 0x66 }));
-            else if (cancelAfterFirst)
-            {
-                var moved = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "a.bin")?.Status == FolderMoveEntryStatus.Moved;
-                var cancelled = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "b.bin")?.Status == FolderMoveEntryStatus.Cancelled;
-                var pendingEntry = result?.Entries.SingleOrDefault(entry => entry.RelativePath == "c.bin")?.Status == FolderMoveEntryStatus.NotExecuted;
-                Report("Folder move records cancellation after a partial move", confirmed && result is { Succeeded: false, Cancelled: true, MutationOccurred: true }
-                    && moved && cancelled && pendingEntry && !File.Exists(Path.Combine(sourceRoot, "a.bin"))
-                    && File.ReadAllBytes(Path.Combine(destinationRoot, "a.bin")).SequenceEqual(new byte[] { 0x11 })
-                    && File.Exists(Path.Combine(sourceRoot, "b.bin")) && File.Exists(Path.Combine(sourceRoot, "c.bin")));
-            }
-            else if (preserveAlternateStream)
-                Report("Folder move preserves Windows alternate stream", movedOne
-                    && File.ReadAllBytes(Path.Combine(destinationRoot, "a.bin:move-stream")).SequenceEqual(new byte[] { 0x5a, 0xa5 }));
-            else if (threeWay)
-                Report("Folder move honors three-way direction " + direction, movedOne
-                    && beforeSource.Length == 1 && afterSource.Length == 0 && afterDestination.Length == 1);
-            if (result is null && plan is null) Report("Folder move rejected before plan " + name, !confirmed && unchanged);
-            moveObservations.Add(new(name, confirmed, beforeLeft, afterLeft, beforeRight, afterRight,
-                plan?.CopyPlan.Entries.Select(entry => entry.RelativePath).ToArray(), result is null ? null : new(
-                    result.Succeeded, result.Cancelled, result.MutationOccurred, result.MovedCount, result.Reason,
-                    result.Entries.Select(entry => new MoveEntryObservation(entry.RelativePath, entry.Status.ToString(), entry.Reason)).ToArray()),
-                sourceSide.ToString(), destinationSide.ToString(), beforeSource, afterSource, beforeDestination, afterDestination,
-                beforeMiddle, afterMiddle));
-            screenshot("folder-move-" + name + ".png");
-            pane.FolderMovePlanReady = null; pane.FolderMoveExecutionStarting = null; pane.FolderMoveSourceChecking = null;
-            pane.FolderMoveDestinationChecking = null; Dialogs.ConfirmationShown = null;
-            CloseCompletedCase("move-" + name);
-
-            static bool PathEquals(string actual, string expected) => string.Equals(Path.GetFullPath(actual), Path.GetFullPath(expected),
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
         }
 
         void TrashCase(string name, string[] selected, bool includeTreeFile = false, bool includeEmptyDirectory = false,
@@ -1219,13 +1045,11 @@ internal static partial class HeadlessFolderCopyChecks
     private sealed record Observation(string Name, string Source, string Destination, string[] Copied, bool ToRight, bool All, bool Confirm,
         int GuardCalls, bool? Succeeded, bool? Mutation, int? Published, (string Path, string Status, bool Published)[] Results,
         Entry[] BeforeSource, Entry[] AfterSource, Entry[] BeforeDestination, Entry[] AfterDestination);
-    private sealed record MoveObservation(string Name, bool Confirmed, Entry[] BeforeLeft, Entry[] AfterLeft,
-        Entry[] BeforeRight, Entry[] AfterRight, string[]? PlanEntries, MoveResultObservation? Result,
-        string SourceSide, string DestinationSide, Entry[] BeforeSource, Entry[] AfterSource,
-        Entry[] BeforeDestination, Entry[] AfterDestination, Entry[]? BeforeMiddle, Entry[]? AfterMiddle);
+    private sealed record MoveObservation(string Name, bool Confirmed, MoveResultObservation? Result);
     private sealed record MoveResultObservation(bool Succeeded, bool Cancelled, bool MutationOccurred,
         int MovedCount, string? Reason, MoveEntryObservation[] Entries);
-    private sealed record MoveEntryObservation(string RelativePath, string Status, string? Reason);
+    private sealed record MoveEntryObservation(string RelativePath, string Status, string? Reason,
+        bool Overwritten, string? RetiredPath);
     private sealed record TrashObservation(string Name, bool Confirmed, string SourceSide, string OtherSide,
         TrashPlanEntryObservation[]? PlanEntries, TrashResultObservation? Result,
         Entry[] BeforeSource, Entry[] AfterSource, Entry[] BeforeOther, Entry[] AfterOther,
@@ -1291,16 +1115,6 @@ internal static partial class HeadlessFolderCopyChecks
         foreach (var row in rows)
         {
             json.WriteStartObject(); json.WriteString("name", row.Name); json.WriteBoolean("confirmed", row.Confirmed);
-            WriteEntries(json, "beforeLeft", row.BeforeLeft); WriteEntries(json, "afterLeft", row.AfterLeft);
-            WriteEntries(json, "beforeRight", row.BeforeRight); WriteEntries(json, "afterRight", row.AfterRight);
-            json.WriteString("sourceSide", row.SourceSide); json.WriteString("destinationSide", row.DestinationSide);
-            WriteEntries(json, "beforeSource", row.BeforeSource); WriteEntries(json, "afterSource", row.AfterSource);
-            WriteEntries(json, "beforeDestination", row.BeforeDestination); WriteEntries(json, "afterDestination", row.AfterDestination);
-            if (row.BeforeMiddle is { } beforeMiddle) WriteEntries(json, "beforeMiddle", beforeMiddle);
-            if (row.AfterMiddle is { } afterMiddle) WriteEntries(json, "afterMiddle", afterMiddle);
-            if (row.PlanEntries is { } plan)
-            { json.WriteStartArray("planEntries"); foreach (var item in plan) json.WriteStringValue(item); json.WriteEndArray(); }
-            else json.WriteNull("planEntries");
             if (row.Result is { } result)
             {
                 json.WriteStartObject("result"); json.WriteBoolean("Succeeded", result.Succeeded);
@@ -1313,6 +1127,8 @@ internal static partial class HeadlessFolderCopyChecks
                     json.WriteStartObject(); json.WriteString("RelativePath", entry.RelativePath);
                     json.WriteString("status", entry.Status);
                     if (entry.Reason is { } entryReason) json.WriteString("Reason", entryReason); else json.WriteNull("Reason");
+                    json.WriteBoolean("Overwritten", entry.Overwritten);
+                    if (entry.RetiredPath is { } retired) json.WriteString("RetiredPath", retired); else json.WriteNull("RetiredPath");
                     json.WriteEndObject();
                 }
                 json.WriteEndArray(); json.WriteEndObject();

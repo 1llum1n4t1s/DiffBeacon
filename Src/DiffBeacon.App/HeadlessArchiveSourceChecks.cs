@@ -181,7 +181,7 @@ internal static class HeadlessArchiveSourceChecks
         Verify("corrupt auto image does not create a child or alter roots", retries == 1 && window.SessionPanes.Count == tabCountBeforeBadImage
             && ReferenceEquals(window.ActivePane, innerPane) && ReferenceEquals(inner.Rows, innerRowsBeforeImage)
             && HashFile(roots[0]) == hashes[0] && HashFile(roots[1]) == hashes[1]);
-        Verify("deep container keeps unsupported full extraction disabled", inner.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "左をすべて展開") || Equals(b.Content, "左を再梱包")).All(b => !b.IsEnabled));
+        CheckDeepWrites();
         var initialWidth = window.Width; var initialHeight = window.Height;
         Viewport("normal");
         window.Width = 850; window.Height = 550; Dispatcher.UIThread.RunJobs();
@@ -323,6 +323,15 @@ internal static class HeadlessArchiveSourceChecks
             pump(encryptedPanel.OpenSelectedAsync()); encryptedPane.ArchiveSourceRetryShown = null; Dispatcher.UIThread.RunJobs();
             var decryptedPane = window.ActivePane; var decrypted = decryptedPane.GetVisualDescendants().OfType<ArchivePanel>().Single();
             Verify("source two password retries complete one child only", rounds == 2 && decrypted.Rows.Count == 1 && decrypted.Rows[0].Left?.Sha256 == "535E2480D2A0C3A5121F931FB445EC423EE82FAFD33973B5B880FCEF7407489C");
+            // 祖先を含む段ごとのパスワードが書込みにも届き、出力は暗号化されない。
+            var plainRepack = Path.Combine(folder, "decrypted-repack.zip"); decrypted.ArchiveWritePickers = new() { Save = _ => Task.FromResult<string?>(plainRepack) };
+            pump(Click(decrypted, "左を再梱包"));
+            decrypted.ExtractionName.Text = "decrypted-extract"; decrypted.ExtractionParentPathPicker = () => Task.FromResult<string?>(folder);
+            pump(Click(decrypted, "右をすべて展開"));
+            decrypted.ArchiveWritePickers = null; decrypted.ExtractionParentPathPicker = null;
+            Verify("encrypted deep repack and extraction publish plain content", ReadZip(plainRepack) is { Count: 1 } plain
+                && Hash(plain["leaf.txt"]) == "535E2480D2A0C3A5121F931FB445EC423EE82FAFD33973B5B880FCEF7407489C"
+                && HashFile(Path.Combine(folder, "decrypted-extract", "leaf.txt")) == "535E2480D2A0C3A5121F931FB445EC423EE82FAFD33973B5B880FCEF7407489C");
             Select(decrypted, "leaf.txt"); pump(decrypted.OpenSelectedAsync());
             Verify("encrypted child retains ancestor passwords only in memory", window.ActivePane.LeftEditor.Text == "nested archive leaf\r\nUTF-8: 日本\n");
             var secretWorkspace = Path.Combine(folder, "encrypted-workspace.json"); pump(window.SaveWorkspaceAsync(secretWorkspace));
@@ -349,6 +358,9 @@ internal static class HeadlessArchiveSourceChecks
         var virtualPane = window.ActivePane; var virtualPanel = virtualPane.GetVisualDescendants().OfType<ArchivePanel>().Single();
         Verify("one-sided archive opens validated empty counterpart", virtualPanel.Rows.Count == 1 && virtualPanel.Rows[0].Right is null
             && virtualPane.CaptureProject().RightArchiveInput?.MissingEntryChain is ["one.zip"]);
+        Verify("virtual side keeps repack and extraction disabled beside the enabled present side",
+            !Find(virtualPanel, "右を再梱包").IsEnabled && !Find(virtualPanel, "右をすべて展開").IsEnabled
+            && Find(virtualPanel, "左を再梱包").IsEnabled && Find(virtualPanel, "左をすべて展開").IsEnabled);
         var prohibited = Path.Combine(folder, "missing-export.bin"); File.WriteAllText(prohibited, "keep output"); var prohibitedHash = HashFile(prohibited);
         Verify("virtual archive cannot export repack or extract its real parent", Refused(() => pump(virtualPanel.ExportToAsync(true, "two.zip", prohibited)))
             && Refused(() => pump(virtualPanel.RepackToAsync(true, prohibited))) && Refused(() => pump(virtualPanel.ExtractToAsync(true, folder)))
@@ -426,6 +438,92 @@ internal static class HeadlessArchiveSourceChecks
         Activate(original);
 
         void Verify(string label, bool result, string detail = "real public service, controls and session controller") => check("archive Source GUI " + label, result, detail);
+        static Button Find(ArchivePanel target, string title) => target.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, title));
+        Task Click(ArchivePanel target, string title)
+        {
+            Task? task = null; target.ButtonTaskObserved = (_, observed) => task = observed;
+            Find(target, title).RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); target.ButtonTaskObserved = null;
+            return task ?? throw new InvalidOperationException("操作ボタンのTaskを観測できません: " + title);
+        }
+        static Dictionary<string, byte[]> ReadZip(string path)
+        {
+            using var archive = ZipFile.OpenRead(path);
+            return archive.Entries.Where(entry => !entry.FullName.EndsWith('/')).ToDictionary(entry => entry.FullName, entry =>
+            { using var input = entry.Open(); using var buffer = new MemoryStream(); input.CopyTo(buffer); return buffer.ToArray(); });
+        }
+        static bool Holds(Dictionary<string, byte[]> actual, Dictionary<string, byte[]> expected)
+            => actual.Count == expected.Count && expected.All(item => actual.TryGetValue(item.Key, out var bytes) && bytes.SequenceEqual(item.Value));
+        void CheckDeepWrites()
+        {
+            Dictionary<string, byte[]> Expected(string text, byte[] gif) => new()
+            {
+                ["leaf.txt"] = Encoding.UTF8.GetBytes(text), ["empty.txt"] = [], ["binary.bin"] = large,
+                ["frames.gif"] = gif, ["still.png"] = staticPng, ["broken.gif"] = brokenGif
+            };
+            var expected = new[] { Expected(leftText, leftGif), Expected(rightText, rightGif) };
+            Verify("deep container enables both repack and full extraction", new[] { "左を再梱包", "右を再梱包", "左をすべて展開", "右をすべて展開" }.All(title => Find(inner, title).IsEnabled));
+            var deep = Path.Combine(folder, "deep-write"); Directory.CreateDirectory(deep);
+            foreach (var side in new[] { 0, 1 })
+            {
+                var name = side == 0 ? "左" : "右";
+                var repacked = Path.Combine(deep, $"repacked-{side}.zip"); inner.ArchiveWritePickers = new() { Save = _ => Task.FromResult<string?>(repacked) };
+                pump(Click(inner, name + "を再梱包"));
+                inner.ExtractionName.Text = $"extracted-{side}"; inner.ExtractionParentPathPicker = () => Task.FromResult<string?>(deep);
+                pump(Click(inner, name + "をすべて展開"));
+                var extracted = Path.Combine(deep, $"extracted-{side}");
+                var tree = Directory.EnumerateFiles(extracted, "*", SearchOption.AllDirectories)
+                    .ToDictionary(path => Path.GetRelativePath(extracted, path).Replace('\\', '/'), File.ReadAllBytes);
+                Verify($"deep real buttons write only the inner container side {side}", Holds(ReadZip(repacked), expected[side]) && Holds(tree, expected[side])
+                    && Directory.Exists(Path.Combine(extracted, "folder")));
+            }
+            Verify("deep writes protect roots another tab filter and existing destinations",
+                Refused(() => pump(inner.RepackToAsync(false, roots[1]))) && Refused(() => pump(inner.RepackToAsync(false, filter)))
+                && Refused(() => pump(inner.ExtractToAsync(false, deep))) && HashFile(filter) == filterHash && roots.Select(HashFile).SequenceEqual(hashes));
+
+            // picker待ちの間に確定入力が変わったら、古い要求は何も公開しない。
+            var stale = Path.Combine(deep, "stale.zip"); File.WriteAllText(stale, "keep stale output"); var staleHash = HashFile(stale);
+            var repackPicker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            inner.ArchiveWritePickers = new() { Save = _ => repackPicker.Task };
+            var staleRepack = Click(inner, "左を再梱包"); pump(inner.RefreshAsync()); repackPicker.SetResult(stale);
+            Canceled(staleRepack, "deep repack after refresh");
+            var extractPicker = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            inner.ExtractionName.Text = "stale-extract"; inner.ExtractionParentPathPicker = () => extractPicker.Task;
+            var staleExtract = Click(inner, "左をすべて展開"); pump(inner.RefreshAsync()); extractPicker.SetResult(deep);
+            Canceled(staleExtract, "deep extraction after refresh");
+            Verify("superseded deep writes publish nothing", HashFile(stale) == staleHash && !Directory.Exists(Path.Combine(deep, "stale-extract")));
+            inner.ArchiveWritePickers = null; inner.ExtractionParentPathPicker = null;
+
+            // 一時出力ができた時点（読込み中）で実際の「中止」を押す。
+            var payload = new byte[32 * 1024 * 1024]; new Random(1).NextBytes(payload);
+            var slow = Path.Combine(deep, "slow.zip"); File.WriteAllBytes(slow, Zip(("inner.zip", Zip(("payload.bin", payload))))); var slowHash = HashFile(slow);
+            var slowPane = window.AddSession();
+            slowPane.ApplyProject(new() { Mode = "Archive", LeftReadOnly = true, RightReadOnly = true,
+                LeftArchiveInput = new() { RootPath = slow, RootSha256 = slowHash, EntryChain = ["inner.zip"] },
+                RightArchiveInput = new() { RootPath = slow, RootSha256 = slowHash, EntryChain = ["inner.zip"] } });
+            pump(slowPane.ComparePathsAsync()); Dispatcher.UIThread.RunJobs();
+            var slowPanel = slowPane.GetVisualDescendants().OfType<ArchivePanel>().Single();
+            var slowStop = slowPane.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "中止"));
+            var retained = Path.Combine(deep, "canceled-repack.zip"); File.WriteAllText(retained, "keep canceled repack"); var retainedHash = HashFile(retained);
+            var repackStarted = StopWhenStaged(slowPanel.RepackToAsync(false, retained), "*.archive.tmp", "deep repack in progress");
+            var canceledDirectory = Path.Combine(deep, "canceled-extract");
+            var extractStarted = StopWhenStaged(slowPanel.ExtractToAsync(false, canceledDirectory), "*.extract.tmp", "deep extraction in progress");
+            Verify("real Stop during deep writes keeps outputs and removes staging", repackStarted && extractStarted && HashFile(retained) == retainedHash
+                && !Directory.Exists(canceledDirectory) && !Directory.EnumerateFileSystemEntries(deep, ".diffbeacon-*").Any() && HashFile(slow) == slowHash);
+            ClosePane(slowPane); Activate(innerPane);
+
+            bool StopWhenStaged(Task task, string pattern, string stage)
+            {
+                var wait = System.Diagnostics.Stopwatch.StartNew(); var staged = false;
+                while (!task.IsCompleted && !staged && wait.Elapsed < TimeSpan.FromSeconds(30))
+                {
+                    staged = Directory.EnumerateFileSystemEntries(deep, ".diffbeacon-" + pattern).Any();
+                    if (!staged) Thread.Sleep(1);
+                }
+                slowStop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Canceled(task, stage);
+                return staged;
+            }
+        }
         void Activate(ComparisonPane pane) { window.SelectSession(window.SessionPanes.ToList().IndexOf(pane)); Dispatcher.UIThread.RunJobs(); }
         void Viewport(string name)
         {

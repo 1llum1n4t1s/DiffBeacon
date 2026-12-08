@@ -1,5 +1,7 @@
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -310,6 +312,8 @@ internal static class HeadlessEditCommandChecks
             check("edit rectangle cut removes the columns and copies them", pane.LeftEditor.Text == "ad\neh\nijkl\n" && clipped == "bc\nfg",
                 Escape(pane.LeftEditor.Text) + " clip=" + Escape(clipboard.Text));
 
+            RectangleChecks(window, pane, work, clipboard, check, pump);
+
             var conflict = Path.Join(work, "sample.conflict");
             File.WriteAllText(conflict, "common\n<<<<<<< mine\nmine-line\n=======\ntheirs-line\n>>>>>>> theirs\ntail\n", new UTF8Encoding(false));
             var fileMenu = window.FrameMenu!.Items.OfType<MenuItem>().First(item => item.Header as string == "ファイル(_F)");
@@ -353,6 +357,155 @@ internal static class HeadlessEditCommandChecks
             pane.RightPath.Text = bound;
         }
         finally { pane.DiffClipboardBridge = null; }
+        pane.DiscardChanges();
+    }
+
+    // 矩形の貼り付け・削除・入力・列貼り付け・ルーラーの列選択。左の表示の2行目はゴースト行（右だけの EXTRA）。
+    private static void RectangleChecks(MainWindow window, ComparisonPane pane, string work, MemoryClipboard clipboard,
+        Action<string, bool, string> check, Action<Task> pump)
+    {
+        const string original = "abcd\r\nijkl\r\n";
+        const string other = "abcd\r\nEXTRA\r\nijkl\r\n";
+        var view = pane.DiffEditor(0);
+
+        void Reset(string left = original, string right = other)
+        {
+            pane.DiscardChanges();
+            Compare(pane, work, left, right, pump);
+            window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+        }
+        void Box(int startLine, int startColumn, int endLine, int endColumn)
+        {
+            pane.FocusDiffEditorRealLine(0, 0);
+            view.TextArea.Focus();
+            view.TextArea.Selection = new RectangleSelection(view.TextArea, new TextViewPosition(startLine, startColumn), new TextViewPosition(endLine, endColumn));
+            // 実際の操作と同じくキャレットを終点に置く（選択の外にあると、エディターが選択を解除する）。
+            view.TextArea.Caret.Position = new TextViewPosition(endLine, endColumn);
+            Dispatcher.UIThread.RunJobs();
+        }
+        void Type(string text)
+        {
+            view.TextArea.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = text });
+            Dispatcher.UIThread.RunJobs();
+        }
+        // 一件の記録で、元に戻すと変更前、やり直すと変更後になる。ゴースト行の数と差分の数も確かめる。
+        void Edited(string name, string expected, Action action, int ghosts = 1)
+        {
+            var before = pane.LeftEditor.Text;
+            var undoCount = pane.TextHistoryUndoCount;
+            action();
+            var after = pane.LeftEditor.Text;
+            var afterGhosts = pane.DiffEditorGhostLineCount(0);
+            var added = pane.TextHistoryUndoCount - undoCount;
+            pane.UndoText(); Dispatcher.UIThread.RunJobs();
+            var undone = pane.LeftEditor.Text;
+            pane.RedoText(); Dispatcher.UIThread.RunJobs();
+            check(name, after == expected && afterGhosts == ghosts && added == 1 && undone == before && pane.LeftEditor.Text == expected,
+                $"{Escape(after)} ghosts={afterGhosts} entries={added} undo={Escape(undone)} redo={Escape(pane.LeftEditor.Text)}");
+        }
+
+        Reset();
+        Box(1, 2, 3, 4);
+        clipboard.Text = null;
+        var ghostLine = view.Document.GetText(view.Document.GetLineByNumber(2));
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.Copy));
+        check("edit rectangle copy skips ghost lines and uses the file's line ending", ghostLine == "​" && clipboard.Text == "bc\r\njk",
+            Escape(clipboard.Text) + " doc=" + Escape(view.Document.Text));
+
+        Reset();
+        Box(1, 2, 3, 4);
+        clipboard.Text = "Z";
+        Edited("edit rectangle paste removes the columns and pastes at the top left", "aZd\r\nil\r\n", () => pump(pane.ExecuteFrameCommandAsync(FrameCommand.Paste)));
+
+        Reset();
+        Box(1, 2, 3, 4);
+        Edited("edit rectangle delete keeps ghost lines", "ad\r\nil\r\n", () => EditorKey(view, Key.Delete, KeyModifiers.None));
+        Reset(right: "ad\r\nil\r\n");
+        var blocks = pane.CurrentDiff?.Blocks.Count;
+        Box(1, 2, 2, 4);
+        EditorKey(view, Key.Delete, KeyModifiers.None);
+        check("edit rectangle delete recompares", blocks == 1 && pane.CurrentDiff?.Blocks.Count == 0, $"{blocks}->{pane.CurrentDiff?.Blocks.Count}");
+
+        Reset();
+        Box(1, 3, 3, 3);
+        Edited("edit rectangle backspace removes one character on each line", "acd\r\nikl\r\n", () => EditorKey(view, Key.Back, KeyModifiers.None));
+
+        Reset();
+        Box(1, 2, 3, 4);
+        Edited("edit rectangle typing writes the same column on every line", "aXd\r\niXl\r\n", () => Type("X"));
+        Reset();
+        Box(1, 2, 3, 4);
+        Type("X"); Type("Y");
+        check("edit rectangle typing continues in the next column", pane.LeftEditor.Text == "aXYd\r\niXYl\r\n" && pane.DiffEditorGhostLineCount(0) == 1,
+            Escape(pane.LeftEditor.Text));
+
+        Reset();
+        Box(1, 2, 3, 4);
+        var shownText = view.Document.Text;
+        var entries = pane.TextHistoryUndoCount;
+        EditorKey(view, Key.Enter, KeyModifiers.None); EditorKey(view, Key.Enter, KeyModifiers.Shift); EditorKey(view, Key.Tab, KeyModifiers.Shift);
+        check("edit rectangle enter and shift+tab keep ghost lines", pane.LeftEditor.Text == original && view.Document.Text == shownText
+            && pane.DiffEditorGhostLineCount(0) == 1 && pane.TextHistoryUndoCount == entries && pane.ComparisonStatus == "矩形選択中は改行と字下げの解除はできません。",
+            $"{Escape(pane.LeftEditor.Text)} doc={Escape(view.Document.Text)} {pane.ComparisonStatus}");
+
+        Reset();
+        Box(1, 2, 3, 4);
+        pane.LeftEditor.IsReadOnly = true; Dispatcher.UIThread.RunJobs();
+        clipboard.Text = "Z";
+        EditorKey(view, Key.Delete, KeyModifiers.None); EditorKey(view, Key.Back, KeyModifiers.None); Type("X");
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.Paste));
+        check("edit rectangle changes are refused on a read-only side", pane.LeftEditor.Text == original, Escape(pane.LeftEditor.Text));
+        pane.LeftEditor.IsReadOnly = false; Dispatcher.UIThread.RunJobs();
+
+        // 列貼り付け: 矩形コピーした列を左上の位置へ。ゴースト行は数えず、次の本物の行へ入る。
+        Reset();
+        Box(1, 2, 3, 4);
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.Copy));
+        Select(pane, 0, 0, 0);
+        Edited("edit column paste inserts each row at the same column", "bcabcd\r\njkijkl\r\n", () => pump(pane.ExecuteFrameCommandAsync(FrameCommand.Paste)));
+
+        Reset("ab\r\ncd", "ab\r\ncd");
+        Box(1, 1, 2, 3);
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.Copy));
+        Select(pane, 0, view.Document.TextLength, 0);
+        Edited("edit column paste adds lines past the end", "ab\r\ncdab\r\n  cd", () => pump(pane.ExecuteFrameCommandAsync(FrameCommand.Paste)), ghosts: 0);
+
+        Reset();
+        clipboard.Text = "bc\r\njk";
+        Select(pane, 0, 0, 0);
+        // 貼り付け後は左右とも3行になるので、ゴースト行は無い。
+        Edited("edit paste of outside text is not a column paste", "bc\r\njkabcd\r\nijkl\r\n", () => pump(pane.ExecuteFrameCommandAsync(FrameCommand.Paste)), ghosts: 0);
+
+        // ルーラーのドラッグ: 1桁目から3桁目まで、全行を選ぶ。
+        Reset();
+        var ruler = ((DockPanel)view.Parent!).Children.OfType<ColumnRuler>().Single();
+        var shown = ruler.IsVisible;
+        ruler.SetShown(true); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+        var textView = view.TextArea.TextView;
+        var textLeft = textView.TranslatePoint(default, ruler)!.Value.X;
+        Avalonia.Point At(int column) => ruler.TranslatePoint(new Avalonia.Point(textLeft + column * textView.WideSpaceWidth, ruler.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(At(1), MouseButton.Left);
+        window.MouseMove(At(3), RawInputModifiers.LeftMouseButton);
+        window.MouseUp(At(3), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        clipboard.Text = null;
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.Copy));
+        check("edit ruler drag selects the column on every line", clipboard.Text == "bc\r\njk", Escape(clipboard.Text));
+        ruler.SetShown(shown);
+
+        // 保存しても BOM と CRLF を保つ。
+        pane.DiscardChanges();
+        var path = Path.Combine(work, "bom.txt");
+        File.WriteAllText(path, original, new UTF8Encoding(true));
+        var rightPath = Path.Combine(work, "right.txt"); File.WriteAllText(rightPath, other, new UTF8Encoding(false));
+        pane.LeftPath.Text = path; pane.BasePath.Text = ""; pane.RightPath.Text = rightPath;
+        pump(pane.ComparePathsAsync()); window.UpdateLayout(); Dispatcher.UIThread.RunJobs();
+        Box(1, 2, 3, 4);
+        Type("X");
+        pump(pane.ExecuteFrameCommandAsync(FrameCommand.SaveLeft));
+        var bytes = File.ReadAllBytes(path);
+        byte[] expectedBytes = [0xEF, 0xBB, 0xBF, .. "aXd\r\niXl\r\n"u8];
+        check("edit rectangle input keeps the BOM and CRLF on save", bytes.AsSpan().SequenceEqual(expectedBytes), Convert.ToHexString(bytes));
         pane.DiscardChanges();
     }
 

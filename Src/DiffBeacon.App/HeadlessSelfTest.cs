@@ -17,7 +17,7 @@ namespace DiffBeacon.App;
 internal static class HeadlessSelfTest
 {
     // 同じ画面とイベント経路を操作し、再現入力と描画結果を成果物へ残す。
-    internal static int Run(string output, bool archiveSourcesOnly = false, bool archiveWorkingReviewOnly = false, bool binaryWorkingOnly = false, bool binaryThreeWayOnly = false, bool tarWrapperGuiOnly = false, bool binaryCopyAllOnly = false, bool binaryRangeEditsOnly = false, bool binaryClipboardOnly = false, bool folderCopyOnly = false, bool folderThreeWayOnly = false, bool independentTextOnly = false, bool independentArchiveTextOnly = false, bool independentTextInputsOnly = false, bool independentTextInputArchivesOnly = false, bool independentTextInputCipherOnly = false, bool independentTextInputRoutesOnly = false, bool independentTextInputLifetimeOnly = false, bool independentTextInputSavedArchivesOnly = false, bool binarySearchOnly = false, bool imageCopyOnly = false, bool imageDefaultsOnly = false, bool bareGZipOnly = false, bool bareCompressionOnly = false, bool tableHeadersOnly = false, bool textBookmarksOnly = false, bool tableRawSearchOnly = false, bool tableColumnIgnoreOnly = false, bool tableColumnRangeOnly = false, bool binaryReplaceOnly = false, bool lineTransformOnly = false, bool lineTransformReplaceListsOnly = false, bool folderPropertiesOnly = false, bool frameOnly = false, bool folderViewOnly = false, bool imageDragOnly = false, bool openViewOnly = false, bool diffEditOnly = false, bool findReplaceOnly = false, bool editCommandsOnly = false, bool viewOptionsOnly = false)
+    internal static int Run(string output, bool archiveSourcesOnly = false, bool archiveWorkingReviewOnly = false, bool binaryWorkingOnly = false, bool binaryThreeWayOnly = false, bool tarWrapperGuiOnly = false, bool binaryCopyAllOnly = false, bool binaryRangeEditsOnly = false, bool binaryClipboardOnly = false, bool folderCopyOnly = false, bool folderThreeWayOnly = false, bool independentTextOnly = false, bool independentArchiveTextOnly = false, bool independentTextInputsOnly = false, bool independentTextInputArchivesOnly = false, bool independentTextInputCipherOnly = false, bool independentTextInputRoutesOnly = false, bool independentTextInputLifetimeOnly = false, bool independentTextInputSavedArchivesOnly = false, bool binarySearchOnly = false, bool imageCopyOnly = false, bool imageDefaultsOnly = false, bool bareGZipOnly = false, bool bareCompressionOnly = false, bool tableHeadersOnly = false, bool textBookmarksOnly = false, bool tableRawSearchOnly = false, bool tableColumnIgnoreOnly = false, bool tableColumnRangeOnly = false, bool binaryReplaceOnly = false, bool lineTransformOnly = false, bool lineTransformReplaceListsOnly = false, bool folderPropertiesOnly = false, bool frameOnly = false, bool folderViewOnly = false, bool imageDragOnly = false, bool openViewOnly = false, bool diffEditOnly = false, bool findReplaceOnly = false, bool editCommandsOnly = false, bool viewOptionsOnly = false, bool tableRectangleOnly = false)
     {
         try { DiffBeacon.Development.DevelopmentOutputGuard.Validate(output); }
         catch (IOException error) { Console.Error.WriteLine(error.Message); return 2; }
@@ -97,6 +97,14 @@ internal static class HeadlessSelfTest
                 Progress("HeadlessTableRawSearchChecks", "start");
                 HeadlessTableSearchTests.Run(window, pane, output, Check, Screenshot, Pump, rawOnly: true);
                 Progress("HeadlessTableRawSearchChecks", "complete");
+                return assertions.All(item => item.Passed) ? 0 : 2;
+            }
+            if (tableRectangleOnly)
+            {
+                Progress("initial-ui", "complete");
+                Progress("HeadlessTableRectangleChecks", "start");
+                HeadlessTableRectangleChecks.Run(window, pane, output, Check, Screenshot, Pump);
+                Progress("HeadlessTableRectangleChecks", "complete");
                 return assertions.All(item => item.Passed) ? 0 : 2;
             }
             if (tableColumnIgnoreOnly)
@@ -1299,6 +1307,47 @@ internal static class HeadlessSelfTest
             Pump(window.CopyPackageToClipboardAsync(packageOutput));
             var copiedPackages = window.Clipboard!.TryGetFilesAsync().GetAwaiter().GetResult();
             Check("packaging uses actual file clipboard format", copiedPackages is { Length: 1 } && copiedPackages[0].TryGetLocalPath() == packageOutput);
+            foreach (var closeWhilePackaging in new[] { false, true })
+            {
+                var temporaryWindow = new MainWindow(); Window? temporaryDialog = null;
+                try
+                {
+                    temporaryWindow.Show();
+                    temporaryWindow.ActivePane.ApplyProject(new() { LeftPath = left, RightPath = right }); Pump(temporaryWindow.ActivePane.CompareProjectAsync());
+                    temporaryDialog = temporaryWindow.CreatePackagingDialog(); temporaryDialog.Show(); Dispatcher.UIThread.RunJobs();
+                    var temporaryButton = temporaryDialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "package-temp-clipboard");
+                    Task? temporaryTask = null; temporaryWindow.PackageTaskObserved = task => temporaryTask = task;
+                    // 公開直前に閉じると、その後に進む包装の結果も残してはならない。
+                    if (closeWhilePackaging) temporaryWindow.OutputReadyForPublication = _ => temporaryWindow.Close();
+                    temporaryButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    var temporaryDirectory = temporaryWindow.TemporaryPackageDirectory;
+                    var temporaryFailed = false;
+                    try { Pump(temporaryTask ?? throw new InvalidOperationException("一時包装のTaskを観測できません。")); }
+                    catch (Exception exception) when (closeWhilePackaging && exception is OperationCanceledException or IOException or UnauthorizedAccessException) { temporaryFailed = true; }
+                    Dispatcher.UIThread.RunJobs();
+                    if (closeWhilePackaging)
+                        Check("packaging finishing after window close leaves no temporary ZIP", temporaryFailed && temporaryDirectory is not null
+                            && !temporaryWindow.IsVisible && !Directory.Exists(temporaryDirectory));
+                    else
+                    {
+                        var temporaryFiles = window.Clipboard!.TryGetFilesAsync().GetAwaiter().GetResult();
+                        var temporaryZip = temporaryFiles is { Length: 1 } ? temporaryFiles[0].TryGetLocalPath() : null;
+                        Check("packaging temporary button puts its dated ZIP on the file clipboard", temporaryZip is not null && temporaryDirectory is not null
+                            && Path.GetDirectoryName(temporaryZip) == temporaryDirectory && Path.GetFileName(temporaryDirectory).StartsWith("DiffBeacon-package-", StringComparison.Ordinal)
+                            && Path.GetFileName(temporaryZip).StartsWith("DiffBeacon-comparison-", StringComparison.Ordinal)
+                            && new DiffBeacon.Providers.ManagedArchive().ReadManifest(temporaryZip).Entries.Count(entry => !entry.IsDirectory) == 3
+                            && temporaryButton.IsEnabled);
+                        temporaryDialog.Close(); temporaryWindow.Close(); Dispatcher.UIThread.RunJobs();
+                        Check("closing the window removes its temporary packages", !Directory.Exists(temporaryDirectory));
+                    }
+                }
+                finally
+                {
+                    temporaryDialog?.Close(); temporaryWindow.OutputReadyForPublication = null;
+                    foreach (var temporaryPane in temporaryWindow.SessionPanes) temporaryPane.DiscardChanges();
+                    if (temporaryWindow.IsVisible) temporaryWindow.Close();
+                }
+            }
             var packageLargeLeft = Path.Combine(output, "package-large-left.bin"); var packageLargeRight = Path.Combine(output, "package-large-right.bin");
             using (var file = File.Create(packageLargeLeft)) file.SetLength(16 * 1024 * 1024);
             using (var file = File.Create(packageLargeRight)) file.SetLength(16 * 1024 * 1024);
@@ -1568,6 +1617,9 @@ internal static class HeadlessSelfTest
             Progress("HeadlessTableSearchTests", "start");
             HeadlessTableSearchTests.Run(window, reportPane, output, Check, Screenshot, Pump);
             Progress("HeadlessTableSearchTests", "complete");
+            Progress("HeadlessTableRectangleChecks", "start");
+            HeadlessTableRectangleChecks.Run(window, reportPane, output, Check, Screenshot, Pump);
+            Progress("HeadlessTableRectangleChecks", "complete");
             Progress("HeadlessLineBookmarkChecks", "start");
             HeadlessLineBookmarkChecks.Run(window, reportPane, output, Check, Screenshot);
             Progress("HeadlessLineBookmarkChecks", "complete");
@@ -1625,7 +1677,7 @@ internal static class HeadlessSelfTest
             writer.WriteBoolean("binaryReplaceOnly", binaryReplaceOnly);
             writer.WriteBoolean("skippedE2ECovered", skipCovered);
             writer.WriteBoolean("binaryClipboardOnly", binaryClipboardOnly);
-            writer.WriteString("scope", viewOptionsOnly ? "view-options-only" : editCommandsOnly ? "edit-commands-only" : findReplaceOnly ? "find-replace-only" : diffEditOnly ? "diff-edit-only" : openViewOnly ? "open-view-only" : imageDragOnly ? "image-drag-only" : folderViewOnly ? "folder-view-only" : frameOnly ? "frame-only" : folderPropertiesOnly ? "folder-properties-only" : lineTransformReplaceListsOnly ? "line-transform-replace-lists-only" : lineTransformOnly ? "line-transform-only" : tableRawSearchOnly ? "table-raw-search-only" : tableColumnRangeOnly ? "table-column-range-only" : tableColumnIgnoreOnly ? "table-column-ignore-only" : tableHeadersOnly ? "table-headers-only" : bareCompressionOnly ? "bare-compression-only" : bareGZipOnly ? "bare-gzip-only" : imageCopyOnly ? "image-copy-only" : imageDefaultsOnly ? "image-defaults-only" : independentTextInputSavedArchivesOnly ? "independent-text-input-saved-archives-only" : independentTextInputRoutesOnly ? "independent-text-input-routes-only" : independentTextInputLifetimeOnly ? "independent-text-input-lifetime-only" : independentTextInputCipherOnly ? "independent-text-input-cipher-only" : independentTextInputArchivesOnly ? "independent-text-input-archives-only" : independentTextInputsOnly ? "independent-text-inputs-only" : independentArchiveTextOnly ? "independent-archive-text-only" : independentTextOnly ? "independent-text-only" : folderThreeWayOnly ? "folder-threeway-only" : folderCopyOnly ? "folder-copy-only" : binaryReplaceOnly ? "binary-replace-only": binarySearchOnly ? "binary-search-only" : binaryClipboardOnly ? "binary-clipboard-only" : binaryRangeEditsOnly ? "binary-range-edits-only" : binaryCopyAllOnly ? "binary-copy-all-only" : tarWrapperGuiOnly ? "tar-wrapper-gui-only" : binaryThreeWayOnly ? "binary-threeway-only" : binaryWorkingOnly ? "binary-working-only" : archiveWorkingReviewOnly ? "archive-working-review-only" : archiveSourcesOnly ? "archive-sources-only" : "all");
+            writer.WriteString("scope", viewOptionsOnly ? "view-options-only" : editCommandsOnly ? "edit-commands-only" : findReplaceOnly ? "find-replace-only" : diffEditOnly ? "diff-edit-only" : openViewOnly ? "open-view-only" : imageDragOnly ? "image-drag-only" : folderViewOnly ? "folder-view-only" : frameOnly ? "frame-only" : folderPropertiesOnly ? "folder-properties-only" : lineTransformReplaceListsOnly ? "line-transform-replace-lists-only" : lineTransformOnly ? "line-transform-only" : tableRawSearchOnly ? "table-raw-search-only" : tableRectangleOnly ? "table-rectangle-only" :tableColumnRangeOnly ? "table-column-range-only" : tableColumnIgnoreOnly ? "table-column-ignore-only" : tableHeadersOnly ? "table-headers-only" : bareCompressionOnly ? "bare-compression-only" : bareGZipOnly ? "bare-gzip-only" : imageCopyOnly ? "image-copy-only" : imageDefaultsOnly ? "image-defaults-only" : independentTextInputSavedArchivesOnly ? "independent-text-input-saved-archives-only" : independentTextInputRoutesOnly ? "independent-text-input-routes-only" : independentTextInputLifetimeOnly ? "independent-text-input-lifetime-only" : independentTextInputCipherOnly ? "independent-text-input-cipher-only" : independentTextInputArchivesOnly ? "independent-text-input-archives-only" : independentTextInputsOnly ? "independent-text-inputs-only" : independentArchiveTextOnly ? "independent-archive-text-only" : independentTextOnly ? "independent-text-only" : folderThreeWayOnly ? "folder-threeway-only" : folderCopyOnly ? "folder-copy-only" : binaryReplaceOnly ? "binary-replace-only": binarySearchOnly ? "binary-search-only" : binaryClipboardOnly ? "binary-clipboard-only" : binaryRangeEditsOnly ? "binary-range-edits-only" : binaryCopyAllOnly ? "binary-copy-all-only" : tarWrapperGuiOnly ? "tar-wrapper-gui-only" : binaryThreeWayOnly ? "binary-threeway-only" : binaryWorkingOnly ? "binary-working-only" : archiveWorkingReviewOnly ? "archive-working-review-only" : archiveSourcesOnly ? "archive-sources-only" : "all");
             writer.WriteString("framework", System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
             writer.WriteStartArray("assertions");
             foreach (var assertion in assertions) { writer.WriteStartObject(); writer.WriteString("name", assertion.Name); writer.WriteBoolean("passed", assertion.Passed); writer.WriteString("detail", assertion.Detail); writer.WriteEndObject(); }

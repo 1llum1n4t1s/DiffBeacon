@@ -4,16 +4,66 @@ using DiffBeacon.Core;
 
 namespace DiffBeacon.App;
 
+/// <summary>計画の各項目の動かし方。Carriedは親の改名で一緒に移る。</summary>
+internal enum FolderMoveAction { Rename, Replace, Merge, Carried }
+
+/// <summary>置き換えて削除する移動先の一項目。RelativePathは置換対象からの相対で、本体は空文字。</summary>
+internal sealed record FolderMoveReplacedItem(string RelativePath, FolderCopySnapshot Snapshot, FolderCopyStreamSet? Streams);
+
 public sealed class FolderMovePlan
 {
-    internal FolderMovePlan(FolderCopyPlan copyPlan) => CopyPlan = copyPlan;
+    private readonly Dictionary<string, FolderMoveAction> _actions;
+    private readonly Dictionary<string, IReadOnlyList<FolderMoveReplacedItem>> _replaced;
+
+    internal FolderMovePlan(FolderCopyPlan copyPlan, Dictionary<string, FolderMoveAction> actions,
+        Dictionary<string, IReadOnlyList<FolderMoveReplacedItem>> replaced, IEnumerable<string> createdDirectories,
+        long preparationReadBytes)
+    {
+        CopyPlan = copyPlan;
+        _actions = actions;
+        _replaced = replaced;
+        CreatedDirectories = Array.AsReadOnly(createdDirectories.ToArray());
+        PreparationReadBytes = preparationReadBytes;
+    }
+
     public FolderCopyPlan CopyPlan { get; }
+    internal long PreparationReadBytes { get; }
+    internal FolderMoveAction Action(FolderCopyEntry entry) => _actions[entry.RelativePath];
+    internal IReadOnlyList<FolderMoveReplacedItem> Replaced(FolderCopyEntry entry) => _replaced[entry.RelativePath];
+
+    /// <summary>同じ種別の既存ファイルを上書きする相対パス。</summary>
+    public IReadOnlyList<string> OverwrittenFiles => Array.AsReadOnly(CopyPlan.Entries
+        .Where(entry => Action(entry) == FolderMoveAction.Replace && !entry.ReplacesDifferentKind)
+        .Select(entry => entry.RelativePath).ToArray());
+
+    /// <summary>ファイルとディレクトリが入れ替わる相対パスと、削除する移動先の項目数。</summary>
+    public IReadOnlyList<(string RelativePath, DirectoryEntryKind SourceKind, int ReplacedItems)> KindReplacements =>
+        Array.AsReadOnly(CopyPlan.Entries
+            .Where(entry => Action(entry) == FolderMoveAction.Replace && entry.ReplacesDifferentKind)
+            .Select(entry => (entry.RelativePath, entry.Kind, Replaced(entry).Count)).ToArray());
+
+    public IReadOnlyList<string> MergedDirectories => Array.AsReadOnly(CopyPlan.Entries
+        .Where(entry => Action(entry) == FolderMoveAction.Merge).Select(entry => entry.RelativePath).ToArray());
+
+    public IReadOnlyList<string> CreatedDirectories { get; }
+
+    /// <summary>置き換えで削除する移動先の全項目。出力保護の検査に使う。</summary>
+    public IReadOnlyList<string> ReplacedDestinationPaths => Array.AsReadOnly(CopyPlan.Entries
+        .Where(entry => Action(entry) == FolderMoveAction.Replace)
+        .SelectMany(entry => Replaced(entry).Select(item => FolderOperations.ReplacedPath(entry.DestinationPath, item.RelativePath)))
+        .ToArray());
 }
 
-public enum FolderMoveEntryStatus { Moved, Failed, Cancelled, NotExecuted }
+public enum FolderMoveEntryStatus { Moved, Failed, Cancelled, NotExecuted, SourceRetained }
 
 public sealed record FolderMoveEntryResult(string RelativePath, string SourcePath,
-    string DestinationPath, FolderMoveEntryStatus Status, string? Reason = null);
+    string DestinationPath, FolderMoveEntryStatus Status, string? Reason = null)
+{
+    /// <summary>この項目の改名で既存の移動先を置き換えたか。</summary>
+    public bool Overwritten { get; init; }
+    /// <summary>戻せなかった、または削除できなかった古い移動先の退避パス。</summary>
+    public string? RetiredPath { get; init; }
+}
 
 public sealed class FolderMoveResult
 {
@@ -32,46 +82,128 @@ public sealed class FolderMoveResult
     public bool MutationOccurred { get; }
     public bool Succeeded => Reason is null && !Cancelled && Entries.All(entry => entry.Status == FolderMoveEntryStatus.Moved);
     public int MovedCount => Entries.Count(entry => entry.Status == FolderMoveEntryStatus.Moved);
+    public int OverwrittenCount => Entries.Count(entry => entry.Overwritten);
+    public int RetainedCount => Entries.Count(entry => entry.Status == FolderMoveEntryStatus.SourceRetained);
 }
 
 public static partial class FolderOperations
 {
+    /// <summary>選択した項目そのものを移動候補にする。ディレクトリは比較結果の子ではなく実ディスクから展開する。</summary>
+    public static DirectoryCopySelection CreateMoveSelection(DirectoryComparisonResult comparison,
+        IEnumerable<string> selectedPaths, DirectoryCopyDirection direction)
+    {
+        ArgumentNullException.ThrowIfNull(comparison);
+        ArgumentNullException.ThrowIfNull(selectedPaths);
+        if (!Enum.IsDefined(direction)) throw new ArgumentOutOfRangeException(nameof(direction));
+        var (sourceSide, destinationSide) = DirectorySideMapping.GetSides(direction);
+        var selected = selectedPaths.Select(path => path.Replace('\\', '/')).Distinct(PathComparer)
+            .OrderBy(path => path.Count(character => character == '/')).ThenBy(path => path, PathComparer).ToArray();
+        if (selected.Length == 0 || selected.Length > comparison.Options.MaximumEntries)
+            throw new ArgumentException("移動対象を比較結果から一つ以上選択してください。", nameof(selectedPaths));
+        var nodes = comparison.AllEntries.ToDictionary(entry => entry.RelativePath, PathComparer);
+        var candidates = new List<DirectoryCopyCandidate>();
+        var directories = new HashSet<string>(PathComparer);
+        foreach (var path in selected)
+        {
+            DirectoryCopyPlanner.ValidateRelativePath(path);
+            if (!nodes.TryGetValue(path, out var node)) throw new ArgumentException("選択項目が比較結果にありません。", nameof(selectedPaths));
+            if (CoveredBySelection(path, directories)) continue;
+            var source = DirectorySideMapping.GetState(node, sourceSide)
+                ?? throw new IOException($"移動元に存在しない項目は移動できません: {path}");
+            var directory = source.Kind == DirectoryEntryKind.Directory;
+            candidates.Add(new(node.RelativePath, source, DirectorySideMapping.GetState(node, destinationSide), directory));
+            if (directory) directories.Add(path);
+        }
+        return new(DirectorySideMapping.GetRoot(comparison, sourceSide), DirectorySideMapping.GetRoot(comparison, destinationSide),
+            direction, DirectoryCopyMode.All, Array.AsReadOnly(selected), candidates.AsReadOnly());
+    }
+
     public static async Task<FolderMovePlan> PrepareMoveAsync(DirectoryCopySelection selection,
         FolderCopyLimits? limits = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selection);
-        // コピー側の候補縮約で、ディレクトリや重複選択を暗黙に移動対象へ変えない。
         var selected = selection.SelectedPaths.ToArray();
         var candidates = selection.Candidates.ToArray();
         var paths = selected.Select(NormalizeRelativePath).ToHashSet(PathComparer);
-        if (paths.Count == 0 || paths.Count != selected.Length || candidates.Length != selected.Length)
-            throw new IOException("移動には重複のない通常ファイルを一件ずつ選択してください。");
-        var candidatePaths = new HashSet<string>(PathComparer);
+        if (paths.Count == 0 || paths.Count != selected.Length)
+            throw new IOException("移動には重複のない項目を選択してください。");
+        var covering = new HashSet<string>(PathComparer);
         foreach (var candidate in candidates)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (candidate.Source.Kind != DirectoryEntryKind.File || candidate.ExpandPhysicalDirectory)
-                throw new IOException("ディレクトリは移動できません。通常ファイルを選択してください。");
-            if (!paths.Contains(NormalizeRelativePath(candidate.RelativePath))
-                || !candidatePaths.Add(NormalizeRelativePath(candidate.RelativePath)))
-                throw new IOException("移動の選択と通常ファイル候補が一対一で一致しません。");
+            if (candidate.Source.Kind is not (DirectoryEntryKind.File or DirectoryEntryKind.Directory)
+                || candidate.ExpandPhysicalDirectory != (candidate.Source.Kind == DirectoryEntryKind.Directory))
+                throw new IOException("移動できるのは通常ファイルとディレクトリだけです。");
+            var relative = NormalizeRelativePath(candidate.RelativePath);
+            if (!paths.Contains(relative) || !covering.Add(relative))
+                throw new IOException("移動の選択と候補が一致しません。");
         }
-        var captured = selection with
+        // 選択した項目が黙って移動対象から落ちないようにする。
+        if (paths.Any(path => !CoveredBySelection(path, covering)))
+            throw new IOException("移動の選択と候補が一致しません。");
+        var plan = await PrepareAsync(selection with
         {
             SelectedPaths = Array.AsReadOnly(selected),
             Candidates = Array.AsReadOnly(candidates)
-        };
-        var plan = await PrepareAsync(captured, limits, cancellationToken).ConfigureAwait(false);
-        if (plan.Entries.Count != selected.Length || !paths.SetEquals(plan.Entries.Select(entry => entry.RelativePath)))
-            throw new IOException("移動計画と選択した通常ファイルが一対一で一致しません。");
+        }, limits, cancellationToken).ConfigureAwait(false);
+        if (!paths.IsSubsetOf(plan.Entries.Select(entry => entry.RelativePath)))
+            throw new IOException("移動計画に選択した項目がそろっていません。");
+        // 大小文字だけ違う兄弟は計画で一件にまとまる。残りが検査なしで親の改名に付いて移るため拒否する。
+        var planned = plan.Entries.Where(entry => entry.RelativePath.Contains('/'))
+            .GroupBy(entry => entry.RelativePath[..entry.RelativePath.LastIndexOf('/')], PathComparer)
+            .ToDictionary(group => group.Key, group => group.Count(), PathComparer);
+        foreach (var entry in plan.Entries)
+            if (entry.Kind == DirectoryEntryKind.Directory && entry.Children.Count != planned.GetValueOrDefault(entry.RelativePath))
+                throw new IOException($"大文字小文字だけが違う項目があるフォルダーは移動できません: {entry.SourcePath}");
+
+        var actions = new Dictionary<string, FolderMoveAction>(PathComparer);
+        var replaced = new Dictionary<string, IReadOnlyList<FolderMoveReplacedItem>>(PathComparer);
+        var created = new SortedSet<string>(PathComparer);
+        var budget = new CopyBudget(plan.Limits, plan.PreparationReadBytes);
+        var replacedCount = 0;
+        // 計画は親が先の順なので、親の扱いから子の扱いが決まる。
         foreach (var entry in plan.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            RequireMoveEntry(entry);
-            RequireMoveParent(entry);
-            RequireSnapshot(entry.DestinationPath, null);
+            var separator = entry.RelativePath.LastIndexOf('/');
+            var carried = separator >= 0 && actions.TryGetValue(entry.RelativePath[..separator], out var parentAction)
+                && parentAction != FolderMoveAction.Merge;
+            var action = carried ? FolderMoveAction.Carried
+                : entry.Destination is null ? FolderMoveAction.Rename
+                : entry.Kind == DirectoryEntryKind.Directory && !entry.ReplacesDifferentKind ? FolderMoveAction.Merge
+                : FolderMoveAction.Replace;
+            actions.Add(entry.RelativePath, action);
+            if (action is FolderMoveAction.Rename or FolderMoveAction.Replace)
+                for (var parent = Path.GetDirectoryName(entry.DestinationPath);
+                     parent is not null && ReadSnapshot(parent) is null; parent = Path.GetDirectoryName(parent))
+                    created.Add(parent);
+            if (action != FolderMoveAction.Replace) continue;
+            if (!entry.ReplacesDifferentKind)
+            {
+                replaced.Add(entry.RelativePath, [new("", entry.Destination!, entry.DestinationStreams!)]);
+                replacedCount++;
+                continue;
+            }
+            // 逆の種別はコピー計画に中身が入らない。削除する物をすべて捕捉し、確認と実行直前の照合に使う。
+            var items = new List<FolderMoveReplacedItem>();
+            foreach (var (relative, snapshot) in ReadReplacedTree(entry.DestinationPath, plan.Limits, cancellationToken))
+            {
+                if (++replacedCount > plan.Limits.MaximumEntries)
+                    throw new IOException("置き換える移動先の項目数が上限を超えています。");
+                var path = ReplacedPath(entry.DestinationPath, relative);
+                ValidateDestinationKind(path, snapshot, snapshot.Kind);
+                FolderCopyStreamSet? streams = null;
+                if (snapshot.Kind == DirectoryEntryKind.File)
+                {
+                    var layout = ReadPlannedStreamLayout(path, snapshot.Size, budget, cancellationToken);
+                    budget.ReserveFile(0, StreamLayoutBytes(layout));
+                    streams = await CaptureFileStreamsAsync(path, snapshot, layout, budget, cancellationToken).ConfigureAwait(false);
+                }
+                items.Add(new(relative, snapshot, streams));
+            }
+            replaced.Add(entry.RelativePath, items.AsReadOnly());
         }
-        return new(plan);
+        return new(plan, actions, replaced, created, budget.ReadBytes);
     }
 
     public static Task<FolderMoveResult> ExecuteMoveAsync(FolderMovePlan plan,
@@ -80,185 +212,47 @@ public static partial class FolderOperations
     {
         ArgumentNullException.ThrowIfNull(plan);
         // callback の実行 thread は保証しない。UI は必要な dispatcher 照合を行う。
-        return Task.Run(() => ExecuteMoveCoreAsync(plan.CopyPlan, validateSource,
+        return Task.Run(() => ExecuteMoveCoreAsync(plan, validateSource,
             validateDestination, validateContext, cancellationToken));
     }
 
-    private static async Task<FolderMoveResult> ExecuteMoveCoreAsync(FolderCopyPlan plan,
-        Action<string>? validateSource, Action<string>? validateDestination,
-        Action? validateContext, CancellationToken token)
+    internal static string ReplacedPath(string root, string relative) =>
+        relative.Length == 0 ? root : Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    private static List<(string Relative, FolderCopySnapshot Snapshot)> ReadReplacedTree(string root,
+        FolderCopyLimits limits, CancellationToken token)
     {
-        var results = new List<FolderMoveEntryResult>();
-        FolderCopyEntry? current = null;
-        var moved = false;
-        try
+        var result = new List<(string, FolderCopySnapshot)>();
+        var pending = new Queue<string>();
+        pending.Enqueue("");
+        while (pending.TryDequeue(out var relative))
         {
-            Guard(token, validateContext);
-            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
-                throw new PlatformNotSupportedException("このOSでは上書きしない同一ボリューム移動を検証していないため、移動できません。");
-            ValidateLimits(plan.Limits);
-            var budget = new CopyBudget(plan.Limits, plan.PreparationReadBytes, plan.MetadataRetainedBytes,
-                plan.PreparationMetadataQueryBytes, plan.PreparationMetadataNativeOperations);
-            var sourceState = plan.Entries.ToDictionary(entry => entry.SourcePath, entry => entry, PathComparer);
-            var destinationState = plan.DestinationParents.ToDictionary(pair => pair.Key, pair => pair.Value, PathComparer);
-            foreach (var entry in plan.Entries) destinationState.Add(entry.DestinationPath, null);
-            var windows = plan.UsesWindowsMetadata ? new MoveWindowsState(plan, budget) : null;
-            // 既存rootの外側はnamespaceだけ検査し、出力保護callbackはroot内または未作成親だけに適用する。
-            Action<string>? destinationGuard = validateDestination is null ? null : path =>
-            {
-                if (SameOrInside(path, plan.DestinationRoot) || !Directory.Exists(path)) validateDestination(path);
-            };
-
-            // 全件の本文・ADS・namespace・volumeを、最初のrenameより前に照合する。
-            foreach (var entry in plan.Entries)
-            {
-                current = entry;
-                RequireMoveEntry(entry);
-                await ValidateEntryAsync(entry).ConfigureAwait(false);
-            }
-            foreach (var entry in plan.Entries)
-            {
-                current = entry;
-                moved = false;
-                await ValidateEntryAsync(entry).ConfigureAwait(false);
-                Guard(token, validateContext);
-                // callback の後にもnamespaceを照合する。no-replaceはOSの原子的renameで保証する。
-                RequireSourcePathMetadata(entry, sourceState, token, validateContext);
-                windows?.RequireChain(entry.SourcePath, true, token, validateContext);
-                ValidateDestinationChain(entry.DestinationPath, plan.DestinationRoot, destinationState,
-                    token, destinationGuard, validateContext);
-                windows?.RequireChain(entry.DestinationPath, false, token, validateContext);
-                RequireMoveParent(entry);
-                Guard(token, validateContext);
-                RenameMoveFile(entry.SourcePath, entry.DestinationPath);
-                moved = true;
-                // rename成功は取消・後続検査失敗でも取り消せない。先にMovedを確定する。
-                results.Add(MoveEntryResult(entry, FolderMoveEntryStatus.Moved));
-                RefreshMoveParents(entry, destinationState, windows);
-            }
-            return new(results, null, false, results.Count != 0);
-
-            async Task ValidateEntryAsync(FolderCopyEntry entry)
-            {
-                Guard(token, validateContext);
-                ValidateMoveCallbackChain(entry.SourcePath, plan.SourceRoot, validateSource, token, validateContext);
-                ValidateMoveCallbackChain(entry.DestinationPath, plan.DestinationRoot, destinationGuard, token, validateContext);
-                await RequireSourceAsync(entry, budget, token).ConfigureAwait(false);
-                // 本文・ADS確認中に入力保護やフィルターが変わっていないことを、namespace検査より先に再確認する。
-                ValidateMoveCallbackChain(entry.SourcePath, plan.SourceRoot, validateSource, token, validateContext);
-                ValidateMoveCallbackChain(entry.DestinationPath, plan.DestinationRoot, destinationGuard, token, validateContext);
-                RequireSourcePathMetadata(entry, sourceState, token, validateContext);
-                windows?.RequireChain(entry.SourcePath, true, token, validateContext);
-                ValidateDestinationChain(entry.DestinationPath, plan.DestinationRoot, destinationState,
-                    token, destinationGuard, validateContext);
-                windows?.RequireChain(entry.DestinationPath, false, token, validateContext);
-                RequireMoveParent(entry);
-                if (!MoveVolume(entry.SourcePath).Equals(MoveVolume(Path.GetDirectoryName(entry.DestinationPath)!), StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("別ボリュームへの移動はできません。コピーと削除への切替は行いません。");
-                Guard(token, validateContext);
-            }
+            token.ThrowIfCancellationRequested();
+            if (result.Count >= limits.MaximumEntries
+                || (relative.Length != 0 && relative.Count(character => character == '/') + 1 > limits.MaximumDepth))
+                throw new IOException("置き換える移動先の項目数または深さが上限を超えています。");
+            var path = ReplacedPath(root, relative);
+            var snapshot = ReadSnapshot(path) ?? throw new IOException($"置き換える移動先が見つかりません: {path}");
+            result.Add((relative, snapshot));
+            if (snapshot.Kind != DirectoryEntryKind.Directory) continue;
+            foreach (var name in ReadMembership(path, limits.MaximumEntries, token))
+                pending.Enqueue(relative.Length == 0 ? name : relative + "/" + name);
         }
-        catch (Exception exception) when (IsCopyFailure(exception))
-        {
-            var cancelled = exception is OperationCanceledException;
-            if (moved && results.Count != 0)
-                results[^1] = results[^1] with { Reason = exception.Message };
-            foreach (var entry in plan.Entries.Skip(results.Count))
-                results.Add(MoveEntryResult(entry,
-                    ReferenceEquals(entry, current) || (current is null && results.Count == 0)
-                        ? cancelled ? FolderMoveEntryStatus.Cancelled : FolderMoveEntryStatus.Failed
-                        : FolderMoveEntryStatus.NotExecuted, exception.Message));
-            return new(results, exception.Message, cancelled,
-                results.Any(entry => entry.Status == FolderMoveEntryStatus.Moved));
-        }
+        return result;
     }
 
-    private static FolderMoveEntryResult MoveEntryResult(FolderCopyEntry entry,
-        FolderMoveEntryStatus status, string? reason = null) =>
-        new(entry.RelativePath, entry.SourcePath, entry.DestinationPath, status, reason);
-
-    private static void RequireMoveEntry(FolderCopyEntry entry)
+    /// <summary>削除する移動先が、利用者へ示した時点の内容のままであることを照合する。</summary>
+    private static async Task RequireReplacedAsync(string root, IReadOnlyList<FolderMoveReplacedItem> items,
+        FolderCopyLimits limits, CopyBudget budget, CancellationToken token)
     {
-        if (entry.Kind != DirectoryEntryKind.File || entry.Children.Count != 0 || entry.SourceStreams is null)
-            throw new IOException("ディレクトリは移動できません。通常ファイルを選択してください。");
-        if (entry.Destination is not null)
-            throw new IOException($"既存の移動先は上書きできません: {entry.DestinationPath}");
-    }
-
-    private static void RequireMoveParent(FolderCopyEntry entry)
-    {
-        var parent = Path.GetDirectoryName(entry.DestinationPath)!;
-        if (ReadSnapshot(parent)?.Kind != DirectoryEntryKind.Directory)
-            throw new IOException($"移動先の親ディレクトリが存在しません: {parent}");
-    }
-
-    private static void ValidateMoveCallbackChain(string path, string root, Action<string>? validate,
-        CancellationToken token, Action? context)
-    {
-        for (var current = path; current is not null && SameOrInside(current, root); current = Path.GetDirectoryName(current))
-        {
-            Guard(token, context);
-            validate?.Invoke(current);
-        }
-        Guard(token, context);
-    }
-
-    private static void RefreshMoveParents(FolderCopyEntry entry,
-        Dictionary<string, FolderCopySnapshot?> destinationState, MoveWindowsState? windows)
-    {
-        // 自分のrenameで変化した親mtimeだけを追跡する。元fileは再利用しない。
-        windows?.RefreshParents(Path.GetDirectoryName(entry.SourcePath)!, true);
-        windows?.RefreshParents(Path.GetDirectoryName(entry.DestinationPath)!, false);
-        for (var parent = Path.GetDirectoryName(entry.DestinationPath); parent is not null; parent = Path.GetDirectoryName(parent))
-            if (destinationState.TryGetValue(parent, out var expected) && expected is not null)
-            {
-                var actual = ReadSnapshot(parent) ?? throw new IOException("移動後に親ディレクトリが不在になりました。");
-                if ((actual with { LastWriteTimeUtc = expected.LastWriteTimeUtc }) != expected)
-                    throw new IOException("移動後に親ディレクトリの属性が変わっています。");
-                destinationState[parent] = actual;
-            }
-    }
-
-    private sealed class MoveWindowsState
-    {
-        private readonly FolderCopyPlan _plan;
-        private readonly CopyBudget _budget;
-        private readonly Dictionary<string, ulong> _writeTimes = new(PathComparer);
-        private readonly Dictionary<string, FolderCopyWindowsMetadata> _source, _destination;
-        internal MoveWindowsState(FolderCopyPlan plan, CopyBudget budget)
-        {
-            _plan = plan;
-            _budget = budget;
-            _source = plan.SourceWindowsMetadata.ToDictionary(pair => pair.Key, pair => pair.Value, PathComparer);
-            _destination = plan.DestinationWindowsMetadata.ToDictionary(pair => pair.Key, pair => pair.Value, PathComparer);
-            foreach (var pair in plan.SourceWindowsMetadata.Concat(plan.DestinationWindowsMetadata))
-                _writeTimes.TryAdd(pair.Key, pair.Value.LastWriteTime);
-        }
-
-        internal void RequireChain(string path, bool source, CancellationToken token, Action? context)
-        {
-            var root = source ? _plan.SourceRoot : _plan.DestinationRoot;
-            var metadata = source ? _source : _destination;
-            for (var current = path; current is not null; current = Path.GetDirectoryName(current))
-                if (metadata.TryGetValue(current, out var expected))
-                    {
-                        Guard(token, context);
-                        if (SameOrInside(current, root))
-                            FolderCopyWindowsMetadata.RequireUnchanged(current, expected, _writeTimes[current], _budget, token);
-                        else RequirePreparedWindowsPath(current, root, expected, _budget, token, context);
-                    }
-            Guard(token, context);
-        }
-
-        internal void RefreshParents(string path, bool source)
-        {
-            var root = source ? _plan.SourceRoot : _plan.DestinationRoot;
-            var metadata = source ? _source : _destination;
-            for (var current = path; current is not null && SameOrInside(current, root); current = Path.GetDirectoryName(current))
-                if (metadata.TryGetValue(current, out var expected))
-                    _writeTimes[current] = FolderCopyWindowsMetadata.RefreshOwnedParentMtime(current,
-                        expected, _writeTimes[current], _budget, CancellationToken.None);
-        }
+        var actual = ReadReplacedTree(root, limits, token);
+        if (actual.Count != items.Count || actual.Where((item, index) =>
+                !item.Relative.Equals(items[index].RelativePath, PathComparison) || item.Snapshot != items[index].Snapshot).Any())
+            throw new IOException($"確認後に移動先の状態が変わっています: {root}");
+        foreach (var item in items)
+            if (item.Streams is { } streams)
+                await RequireFileStreamsAsync(ReplacedPath(root, item.RelativePath), item.Snapshot, streams,
+                    streams.SupportsNamedStreams, budget, token).ConfigureAwait(false);
     }
 
     private static void RenameMoveFile(string source, string destination)

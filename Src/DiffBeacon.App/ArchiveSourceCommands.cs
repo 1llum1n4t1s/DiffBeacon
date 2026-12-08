@@ -7,9 +7,22 @@ internal static class ArchiveSourceCommands
 {
     internal static async Task<int> RunAsync(string[] args)
     {
-        var required = args[0] switch { "--archive-source-list" => 2, "--archive-source-entry" => 4, _ => throw new ArgumentException("不明な格納階層コマンドです。") };
-        var passwordInput = args.Length == required + 1 && args[^1] == "--password-stdin";
-        if (args.Length != required && !passwordInput) throw new ArgumentException("格納階層コマンドの引数が不正です。");
+        var required = args[0] switch { "--archive-source-list" => 2, "--archive-source-extract" or "--archive-source-repack" => 3, "--archive-source-entry" => 4, _ => throw new ArgumentException("不明な格納階層コマンドです。") };
+        if (args.Length < required) throw new ArgumentException("格納階層コマンドの引数が不正です。");
+        var passwordInput = false; ManagedArchiveWriteOptions? writeOptions = null;
+        for (var index = required; index < args.Length; index++)
+        {
+            if (args[index] == "--password-stdin" && !passwordInput) { passwordInput = true; continue; }
+            if (args[index] != "--output-gzip-name-code-page" || args[0] != "--archive-source-repack" || writeOptions is not null
+                || ++index >= args.Length
+                || !int.TryParse(args[index], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var codePage)
+                || !ManagedArchiveWriteOptions.SupportedGZipNameCodePages.Contains(codePage))
+                throw new ArgumentException("格納階層コマンドの引数が不正です。");
+            writeOptions = new ManagedArchiveWriteOptions(codePage);
+        }
+        if (writeOptions is not null && (args[2].EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+            || !(args[2].EndsWith(".gz", StringComparison.OrdinalIgnoreCase) || args[2].EndsWith(".gzip", StringComparison.OrdinalIgnoreCase))))
+            throw new ArgumentException("出力格納名の文字コードは単一ファイルgzip出力だけに指定できます。");
         using var cancel = new CancellationTokenSource();
         ConsoleCancelEventHandler handler = (_, change) => { change.Cancel = true; cancel.Cancel(); };
         Console.CancelKeyPress += handler;
@@ -31,6 +44,17 @@ internal static class ArchiveSourceCommands
             {
                 await ArchiveActions.ExportSourceAsync(source, args[2], args[3], descriptor, limits, passwords, token);
                 CommandLine.WriteJson(writer => writer.WriteString("output", Path.GetFullPath(args[3])));
+                return 0;
+            }
+            if (args[0] is "--archive-source-repack" or "--archive-source-extract")
+            {
+                var output = ArchiveActions.ValidatePath(args[2]);
+                // rootとの一致はserviceが拒否する。descriptorはserviceが知らないためここで保護する。
+                if (ArchivePaths.SameFile(output, descriptor)) throw new IOException("入力descriptorへ出力できません。");
+                if (args[0] == "--archive-source-repack")
+                    await Task.Run(() => service.RepackSource(source, output, passwords, token, writeOptions), token);
+                else await Task.Run(() => service.ExtractAllSource(source, output, passwords, token), token);
+                CommandLine.WriteJson(writer => writer.WriteString("output", output));
                 return 0;
             }
             var result = await Task.Run(() => service.ResolveManifest(source, passwords, token), token);

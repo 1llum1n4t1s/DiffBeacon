@@ -136,6 +136,23 @@ internal static partial class FolderCopyWindowsStreams
         }
     }
 
+    /// <summary>ディレクトリに名前付きストリームがあるか。内容は読まない。</summary>
+    internal static bool HasDirectoryStreams(string existingDirectory, CancellationToken token)
+    {
+        RequireWindows();
+        token.ThrowIfCancellationRequested();
+        var handle = FindFirstStream(ExtendedPath(existingDirectory), 0, out _, 0);
+        if (handle == InvalidHandle)
+        {
+            var error = Marshal.GetLastPInvokeError();
+            // EOFはADSなし、INVALID_PARAMETERはADSを持てないfilesystem。
+            if (error is ErrorHandleEof or ErrorInvalidParameter) return false;
+            throw NativeFailure("FindFirstStreamW (directory)", error);
+        }
+        CloseSearch(handle, null);
+        return true;
+    }
+
     internal static string PathForStream(string validatedAbsolutePath, string validatedStreamName)
     {
         RequireWindows();

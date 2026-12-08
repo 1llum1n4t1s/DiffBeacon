@@ -124,6 +124,7 @@ internal static class ArchiveSourceScenarios
             var path = Path.Combine(work, item.Key + ".json"); File.WriteAllText(path, item.Value);
             await Reject(item.Key, path, "leaf.txt");
         }
+        await VerifyRepackAndExtract();
         await VerifyProtectedOutputs();
         check("source originals preserved", originals.All(item => Hash(item.Key) == item.Value), "");
         check("source no output stage remains", !Directory.EnumerateFileSystemEntries(work, ".diffbeacon*", SearchOption.AllDirectories).Any(), "");
@@ -168,6 +169,111 @@ internal static class ArchiveSourceScenarios
                 && item.GetProperty("size").GetInt64() == entry.GetProperty("size").GetInt64()
                 && item.GetProperty("sha256").GetString() == entry.GetProperty("sha256").GetString())), "independent Python fixed golden; no extra or lost entries");
         }
+        async Task VerifyRepackAndExtract()
+        {
+            foreach (var name in new[] { "nested", "wrapped-inner", "depth-eight", "raw-tar", "two-passwords" })
+            {
+                var item = cases.Single(entry => entry.GetProperty("name").GetString() == name);
+                var path = Path.Combine(root, item.GetProperty("file").GetString()!);
+                var chain = item.GetProperty("chain").EnumerateArray().Select(entry => entry.GetString()!).ToArray();
+                var descriptor = Descriptor("write-" + name, path, chain);
+                var passwords = item.TryGetProperty("passwords", out var passwordJson)
+                    ? string.Join('\n', passwordJson.EnumerateArray().Select(entry => entry.GetString())) + "\n" : null;
+                foreach (var extension in new[] { "zip", "tar", "tar.gz", "tar.bz2" })
+                {
+                    var target = Path.Combine(work, "repack-" + name + "-" + Guid.NewGuid().ToString("N") + "." + extension);
+                    var result = await Execute("source-repack-" + name + "-" + extension, 0, true, passwords, ["--archive-source-repack", descriptor, target]);
+                    check("source repack published " + name + " " + extension, result.ExitCode == 0 && File.Exists(target), "");
+                    products.Add(new { kind = "repack", caseName = name, path = target });
+                }
+                var directory = Path.Combine(work, "extract-" + name + "-" + Guid.NewGuid().ToString("N"));
+                var extracted = await Execute("source-extract-" + name, 0, true, passwords, ["--archive-source-extract", descriptor, directory]);
+                check("source extract published " + name, extracted.ExitCode == 0 && Directory.Exists(directory), "");
+                products.Add(new { kind = "extract", caseName = name, path = directory });
+            }
+
+            var secretPath = Path.Combine(root, "two-passwords.zip");
+            var secret = Descriptor("write-secret", secretPath, ["inner.zip"]);
+            const string secretLines = "outer-source-fixture\ninner-source-fixture\n";
+            var gzip = Path.Combine(work, "repack-single-" + Guid.NewGuid().ToString("N") + ".gz");
+            await Execute("source-repack-gzip-name", 0, true, secretLines, ["--archive-source-repack", secret, gzip, "--output-gzip-name-code-page", "65001"]);
+            products.Add(new { kind = "repack", caseName = "two-passwords", path = gzip });
+            foreach (var (name, lines) in new[]
+            {
+                ("wrong-first", "wrong-password\ninner-source-fixture\n"), ("wrong-second", "outer-source-fixture\nwrong-password\n"),
+                ("password-eof", "outer-source-fixture\n"), ("password-limit", new string('x', 4097) + "\ninner-source-fixture\n"),
+            })
+                await RejectWrite(name, secret, lines);
+            await RejectWrite("no-password", secret);
+            foreach (var name in new[] { "late-bad-sibling.zip", "bad-inner.zip", "unsupported-inner.zip", "depth-9.zip" })
+                await RejectWrite(name, Descriptor("write-" + name, Path.Combine(root, name), name == "depth-9.zip" ? Enumerable.Repeat("inner.zip", 9).ToArray() : ["inner.zip"]));
+
+            var nested = Path.Combine(root, "nested.zip");
+            var decoded = cases.Single(entry => entry.GetProperty("name").GetString() == "nested").GetProperty("decodedBytes").GetInt64();
+            await RejectWrite("decoded-below", Descriptor("write-decoded-below", nested, ["inner.zip"], new() { ["maximumDecodedBytes"] = decoded - 1 }));
+            foreach (var limit in new[] { "maximumEntries", "maximumWorkBytes", "maximumPathCharacters", "maximumEntryBytes", "maximumInputBytes", "maximumOutputBytes" })
+                await RejectWrite(limit, Descriptor("write-" + limit, nested, ["inner.zip"], new() { [limit] = 1 }));
+            await RejectWrite("stale-root", Descriptor("write-stale", nested, ["inner.zip"], expectedSha: new string('0', 64)));
+
+            // 複数entryは単一ファイル圧縮へ、gzip名指定はgzip以外の操作へ適用しない。
+            var multiple = Descriptor("write-multiple", nested, ["inner.zip"]);
+            foreach (var extension in new[] { "gz", "bz2", "unknown" })
+                await RejectRepack("multiple-" + extension, multiple, extension);
+            await RejectRepack("gzip-name-on-zip", secret, "zip", secretLines, "--output-gzip-name-code-page", "65001");
+            await RejectRepack("gzip-name-on-tar-gz", secret, "tar.gz", secretLines, "--output-gzip-name-code-page", "65001");
+            await RejectRepack("unknown-option", multiple, "zip", null, "--unknown");
+            var unusedDirectory = Path.Combine(work, "unused-" + Guid.NewGuid().ToString("N"));
+            await run("source-extract-reject-gzip-option", 2, false, ["--archive-source-extract", multiple, unusedDirectory, "--output-gzip-name-code-page", "65001"]);
+            check("source extract option rejection creates nothing", !Directory.Exists(unusedDirectory), "");
+
+            // 出力名がarchive形式でも、rootとdescriptorは上書きしない。
+            var ownedRoot = Path.Combine(work, "write-protected-root.zip"); File.Copy(nested, ownedRoot);
+            var archiveNamedDescriptor = Path.Combine(work, "write-protected-descriptor.zip");
+            File.Copy(Descriptor("write-protected", ownedRoot, ["inner.zip"]), archiveNamedDescriptor);
+            foreach (var target in new[] { ownedRoot, archiveNamedDescriptor })
+            {
+                var before = Hash(target);
+                foreach (var command in new[] { "--archive-source-repack", "--archive-source-extract" })
+                {
+                    var result = await run("source-protect" + command + "-" + Path.GetFileName(target), 2, false, [command, archiveNamedDescriptor, target]);
+                    check("source write preserves input " + command + " " + Path.GetFileName(target), Hash(target) == before && result.Stdout.Length == 0, result.Stderr);
+                }
+            }
+
+            var existing = Path.Combine(work, "existing-extract"); Directory.CreateDirectory(existing);
+            await run("source-extract-existing-empty", 2, false, ["--archive-source-extract", multiple, existing]);
+            check("source existing empty extraction directory preserved", Directory.Exists(existing) && !Directory.EnumerateFileSystemEntries(existing).Any(), "");
+            var sentinel = Path.Combine(existing, "sentinel.txt"); File.WriteAllText(sentinel, "existing extraction content"); var sentinelHash = Hash(sentinel);
+            foreach (var target in new[] { existing, sentinel })
+                await run("source-extract-existing-" + Path.GetFileName(target), 2, false, ["--archive-source-extract", multiple, target]);
+            check("source existing extraction content preserved", Directory.GetFileSystemEntries(existing).Length == 1 && Hash(sentinel) == sentinelHash, "");
+
+            var readonlyPath = Path.Combine(work, "readonly-repack.zip"); File.WriteAllText(readonlyPath, "readonly repack output"); var readonlyHash = Hash(readonlyPath);
+            var attributes = File.GetAttributes(readonlyPath); File.SetAttributes(readonlyPath, attributes | FileAttributes.ReadOnly);
+            try
+            {
+                await run("source-repack-readonly", 2, false, ["--archive-source-repack", multiple, readonlyPath]);
+                check("source readonly repack output preserved", Hash(readonlyPath) == readonlyHash && File.GetAttributes(readonlyPath).HasFlag(FileAttributes.ReadOnly), "");
+            }
+            finally { File.SetAttributes(readonlyPath, attributes); }
+        }
+        // 再梱包は既存出力を保ち、展開は展開先を作らないことを両操作で確認する。
+        async Task RejectWrite(string name, string descriptor, string? passwords = null)
+        {
+            await RejectRepack(name, descriptor, "zip", passwords);
+            var directory = Path.Combine(work, "rejected-extract-" + Guid.NewGuid().ToString("N"));
+            var result = await Execute("source-reject-extract-" + name, 2, false, passwords, ["--archive-source-extract", descriptor, directory]);
+            check("source rejected extraction creates nothing " + name, !Directory.Exists(directory) && !File.Exists(directory) && result.Stdout.Length == 0 && result.Stderr.Length > 0, "");
+            check("source rejected extraction hides password " + name, !result.Stderr.Contains("source-fixture", StringComparison.Ordinal), "");
+        }
+        async Task RejectRepack(string name, string descriptor, string extension, string? passwords = null, params string[] options)
+        {
+            var target = Path.Combine(work, "protected-repack-" + Guid.NewGuid().ToString("N") + "." + extension);
+            File.WriteAllText(target, "protected repack output\r\n"); var before = Hash(target); var descriptorBefore = Hash(descriptor);
+            var result = await Execute("source-reject-repack-" + name, 2, false, passwords, ["--archive-source-repack", descriptor, target, .. options]);
+            check("source rejected repack preserves output " + name, Hash(target) == before && Hash(descriptor) == descriptorBefore && result.Stdout.Length == 0 && result.Stderr.Length > 0, "");
+            check("source rejected repack hides password " + name, !result.Stderr.Contains("source-fixture", StringComparison.Ordinal), "");
+        }
         async Task VerifyProtectedOutputs()
         {
             var ownedRoot = Path.Combine(work, "protected-root.zip"); File.Copy(nestedPath, ownedRoot);
@@ -202,7 +308,18 @@ internal static class ArchiveSourceScenarios
                 await Reject("linked-root", Descriptor("linked-root", sourceLink, ["inner.zip"]), "leaf.txt");
                 var descriptorLink = Path.Combine(linkRoot, "descriptor-link.json"); File.CreateSymbolicLink(descriptorLink, linkedDescriptor);
                 await Reject("linked-descriptor", descriptorLink, "leaf.txt");
-                var ledger = JsonSerializer.Serialize(new { linkRoot, items = new[] { new { path = link, target = linkTarget }, new { path = sourceLink, target = linkedRoot }, new { path = descriptorLink, target = linkedDescriptor } }, mainRunContainsNoSourceLinks = true });
+                var repackLink = Path.Combine(linkRoot, "repack-link.zip"); File.CreateSymbolicLink(repackLink, linkTarget);
+                await run("source-repack-link-output", 2, false, ["--archive-source-repack", normal, repackLink]);
+                check("source linked repack output target preserved", Hash(linkTarget) == before && new FileInfo(repackLink).LinkTarget == linkTarget, "");
+                var realDirectory = Path.Combine(linkRoot, "real-directory"); Directory.CreateDirectory(realDirectory);
+                var directoryLink = Path.Combine(linkRoot, "directory-link"); Directory.CreateSymbolicLink(directoryLink, realDirectory);
+                await run("source-extract-link-ancestor", 2, false, ["--archive-source-extract", normal, Path.Combine(directoryLink, "new")]);
+                await run("source-extract-link-destination", 2, false, ["--archive-source-extract", normal, directoryLink]);
+                await run("source-repack-link-ancestor", 2, false, ["--archive-source-repack", normal, Path.Combine(directoryLink, "new.zip")]);
+                check("source linked directory remains empty", !Directory.EnumerateFileSystemEntries(realDirectory).Any()
+                    && !Directory.EnumerateFileSystemEntries(linkRoot, ".diffbeacon*").Any(), "");
+                var ledger = JsonSerializer.Serialize(new { linkRoot, items = new[] { new { path = link, target = linkTarget }, new { path = sourceLink, target = linkedRoot }, new { path = descriptorLink, target = linkedDescriptor },
+                    new { path = repackLink, target = linkTarget }, new { path = directoryLink, target = realDirectory } }, mainRunContainsNoSourceLinks = true });
                 File.WriteAllText(Path.Combine(work, "retained-links.json"), ledger); File.WriteAllText(Path.Combine(linkRoot, "retained-links.json"), ledger);
             }
             catch (Exception exception) when (exception is UnauthorizedAccessException or PlatformNotSupportedException)

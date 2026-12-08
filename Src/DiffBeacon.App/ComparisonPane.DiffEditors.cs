@@ -110,6 +110,12 @@ public sealed partial class ComparisonPane
                 else if (hotkeys.Redo.Any(gesture => gesture.Matches(args))) { RedoText(); args.Handled = true; }
                 // コピー・切り取り・貼り付けも、目印の文字を写さないよう組込みの処理より先に受ける（ComparisonPane.EditCommands.cs）。
                 else if (HandleDiffClipboardKey(side, args)) args.Handled = true;
+                else if (HandleRectangleKey(side, args)) args.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            // 矩形選択中の入力は、ゴースト行を本物の行にしないよう正本を書き換える（ComparisonPane.RectangleEdit.cs）。
+            side.View.TextArea.AddHandler(InputElement.TextInputEvent, (_, args) =>
+            {
+                if (!args.Handled && HandleRectangleTextInput(side, args.Text)) args.Handled = true;
             }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             AttachDiffEditorContextMenu(side);
         }

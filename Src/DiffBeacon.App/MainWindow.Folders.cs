@@ -131,14 +131,14 @@ public sealed partial class ComparisonPane
         Add("選択をすべてコピー →", true, DirectoryCopyMode.All);
         Add("← 選択の差分をコピー", false, DirectoryCopyMode.DifferencesOnly);
         Add("選択の差分をコピー →", true, DirectoryCopyMode.DifferencesOnly);
-        AddMove("← 選択ファイルを移動", false);
-        AddMove("選択ファイルを移動 →", true);
+        AddMove("← 選択項目を移動", false);
+        AddMove("選択項目を移動 →", true);
         AddTrash("左側の差分ファイルをゴミ箱へ", DirectoryCopyDirection.LeftToRight);
         AddTrash("右側の差分ファイルをゴミ箱へ", DirectoryCopyDirection.RightToLeft);
         actions.Children.Add(_folderDirection); _folderThreeWayControls.Add(_folderDirection);
         AddThreeWay("選択をすべてコピー", DirectoryCopyMode.All);
         AddThreeWay("選択の差分をコピー", DirectoryCopyMode.DifferencesOnly);
-        AddThreeWayMove("選択ファイルを移動");
+        AddThreeWayMove("選択項目を移動");
         AddThreeWayTrash("選択側の差分ファイルをゴミ箱へ");
         _folderDirection.SelectionChanged += (_, _) => InvalidateFolderCopy(false);
         InitializeFolderTree(actions);
@@ -388,7 +388,7 @@ public sealed partial class ComparisonPane
         if (_folderModelStale || !FolderConfigurationMatches(configuration) || FolderFilterStamp() != _directoryFilterStamp)
             throw new InvalidOperationException("比較条件や入力が変わっています。フォルダーを再比較してください。");
         var selected = _directoryList.SelectedItems?.OfType<DirectoryEntry>().Select(entry => entry.RelativePath).ToArray() ?? [];
-        var selection = DirectoryCopyPlanner.Create(model, selected, direction, DirectoryCopyMode.All);
+        var selection = FolderOperations.CreateMoveSelection(model, selected, direction);
         using var operation = new CancellationTokenSource();
         _folderCopyOperation = operation;
         LastFolderMoveResult = null;
@@ -397,7 +397,7 @@ public sealed partial class ComparisonPane
         try
         {
             ValidateFilter();
-            _status.Text = UiText.Say("移動対象の通常ファイルを確認しています…");
+            _status.Text = UiText.Say("移動対象を確認しています…");
             var plan = await FolderOperations.PrepareMoveAsync(selection, FolderCopyVerificationLimits, operation.Token);
             ValidateFilter(); FolderMovePlanReady?.Invoke(plan); ValidateFilter();
             foreach (var entry in plan.CopyPlan.Entries)
@@ -406,11 +406,15 @@ public sealed partial class ComparisonPane
                 EnsureFolderSourceMovable(entry.SourcePath, plan.CopyPlan.SourceRoot, sourceSide);
                 EnsureFolderDestinationWritable(entry.DestinationPath, plan.CopyPlan.DestinationRoot, destinationSide);
             }
+            // 置き換えで削除する移動先の中に、別の比較入力などがあれば拒否する。
+            foreach (var path in plan.ReplacedDestinationPaths)
+            {
+                operation.Token.ThrowIfCancellationRequested();
+                EnsureFolderDestinationWritable(path, plan.CopyPlan.DestinationRoot, destinationSide);
+            }
             ValidateFilter();
             if (plan.CopyPlan.Entries.Count == 0) { _status.Text = "移動条件に合う項目がありません。"; return; }
-            var names = string.Join("\n", selected.Take(8));
-            if (!await Dialogs.ConfirmAsync(_owner, "フォルダー内の移動",
-                $"{names}{(selected.Length > 8 ? "\n…" : "")}\n\n{plan.CopyPlan.Entries.Count}件・{plan.CopyPlan.LogicalBytes:N0} bytesを{FolderSideName(destinationSide)}へ移動します。\n通常ファイルのみ・同一ボリューム限定です。既存ファイルは上書きしません。"))
+            if (!await Dialogs.ConfirmAsync(_owner, "フォルダー内の移動", DescribeMove(plan, selected, destinationSide)))
             { ValidateFilter(); _status.Text = "移動を取り消しました。"; return; }
             ValidateFilter(); FolderMoveExecutionStarting?.Invoke(plan); ValidateFilter();
             _status.Text = UiText.Say("フォルダーを移動しています…");
@@ -427,6 +431,10 @@ public sealed partial class ComparisonPane
             DirectoryComparisonResult? resultModel = model;
             var resultGeneration = generation;
             var summary = $"移動結果: 移動 {result.MovedCount} 件 / 全 {result.Entries.Count} 件"
+                + (result.OverwrittenCount > 0 ? $" · 上書き・置換 {result.OverwrittenCount} 件" : "")
+                + (result.RetainedCount > 0
+                    ? $" · 移動元に残したフォルダー {result.RetainedCount} 件（{result.Entries.First(entry => entry.Status == FolderMoveEntryStatus.SourceRetained).Reason}）"
+                    : "")
                 + (result.Reason is { } reason ? " · " + reason : "");
             if (result.MutationOccurred)
             {
@@ -810,6 +818,45 @@ public sealed partial class ComparisonPane
         if (side != DirectorySide.Middle) { EnsureSideWritable(side == DirectorySide.Right); return; }
         if (_projectMetadata.BaseArchiveInput is not null || _projectMetadata.BaseReadOnly)
             throw new InvalidOperationException("中央フォルダーは読取り専用に指定されています。");
+    }
+
+    private static string DescribeMove(FolderMovePlan plan, IReadOnlyList<string> selected, DirectorySide destinationSide)
+    {
+        var entries = plan.CopyPlan.Entries;
+        var directories = entries.Count(entry => entry.Kind == DirectoryEntryKind.Directory);
+        var text = new System.Text.StringBuilder();
+        List(selected);
+        text.Append($"\n{entries.Count}件（ファイル {entries.Count - directories}・フォルダー {directories}）・{plan.CopyPlan.LogicalBytes:N0} bytesを{FolderSideName(destinationSide)}へ移動します。");
+        Section("上書きするファイル", plan.OverwrittenFiles);
+        Section("ファイルとフォルダーが入れ替わる項目", plan.KindReplacements.Select(item => item.SourceKind == DirectoryEntryKind.Directory
+            ? $"{item.RelativePath}（移動先のファイルをフォルダーに置換）"
+            : $"{item.RelativePath}（移動先のフォルダー内 {item.ReplacedItems - 1} 項目を削除してファイルに置換）").ToArray());
+        Section("統合するフォルダー", plan.MergedDirectories);
+        Section("作成するフォルダー", plan.CreatedDirectories.Select(path =>
+        {
+            // 移動先ルート自体とその上は相対にすると読めないため、絶対パスに区分を添える。
+            var relative = Path.GetRelativePath(plan.CopyPlan.DestinationRoot, path);
+            return relative == "." ? $"{path}（移動先ルート）"
+                : relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                    ? $"{path}（移動先ルートより上）"
+                    : relative.Replace(Path.DirectorySeparatorChar, '/');
+        }).ToArray());
+        if (plan.ReplacedDestinationPaths.Count > 0) text.Append("\n\n上書き・置換した移動先は戻せません。");
+        text.Append("\n同一ボリューム限定です。");
+        return text.ToString();
+
+        void Section(string title, IReadOnlyList<string> items)
+        {
+            if (items.Count == 0) return;
+            text.Append($"\n\n{title} ({items.Count}件):\n");
+            List(items);
+        }
+        void List(IReadOnlyList<string> items)
+        {
+            const int shown = 8;
+            foreach (var item in items.Take(shown)) text.Append(item).Append('\n');
+            if (items.Count > shown) text.Append($"…ほか {items.Count - shown} 件\n");
+        }
     }
 
     private static string FolderSideName(DirectorySide side) => side switch

@@ -30,15 +30,24 @@ Windows x64 / ARM64、macOS 14.0 以降（Apple Silicon）。macOS Intel は配�
 
 操作欄が隠れるときは縦にスクロールしてください。配色は「表示 > ダーク テーマ」で切り替えます。
 
+### 本文の矩形選択と列の編集
+
+Alt+ドラッグか Alt+Shift+矢印で矩形を選びます。「表示 > 上マージンを表示」で出る列ルーラーをドラッグすると、全行の同じ列を選びます。列は画面上の位置で決まります。
+
+- コピー・切り取りは、各行の選んだ文字をその行の改行でつなぎます。差分表示のための空行は含みません。
+- 文字入力・Tab・Delete・Backspace は各行の同じ列に作用します。行末より右への入力は空白で埋めます。切り取り・貼り付けを含め、1回の操作は1回の「元に戻す」で戻ります。
+- このアプリで矩形コピー・切り取りした文字列は、列のまま貼り付けます。文書の末尾を超える分は行を足し、折りたたんだ行にかかる場合は貼り付けません。他のアプリの矩形形式には対応せず、その他の文字列は選んだ列を消して左上へそのまま貼ります。
+- 矩形選択中の Enter・Shift+Enter・Shift+Tab は本文を変えず、状態欄に理由を表示します。
+
 ## できること
 
 - **テキスト**：二者・三者比較、行内差分、空白・コメント・正規表現などの除外、置換フィルター。「行変換…」は比較キーだけを変え、原文を変えません（[式の書き方](Src/DiffBeacon.Core/README.md#一般行変換)）。
 - **三者とマージ**：「マージ開始」で入力とは別に結果を作り、差分ごとに採用する側を選びます。祖先があれば自動マージも使えます。「中央の役割」を「比較対象」にすると中央も編集できます。
-- **フォルダー**：再帰比較、`.flt` フィルター、列の設定、確認付きのコピーとごみ箱への移動（[詳細](Docs/FOLDER-COPY.md)）。
+- **フォルダー**：再帰比較、`.flt` フィルター、列の設定、確認付きのコピー・移動とごみ箱への移動（[詳細](Docs/FOLDER-COPY.md)）。移動は同じボリューム内だけで、上書き・置換した移動先は戻せません。
 - **バイナリ**：二者・三者の16進編集、検索・置換、範囲コピー。
 - **画像**：二者・三者比較、重ね合わせ、ワイプ、矩形編集、別名保存。複数ページは閲覧・比較だけです（[詳細](Docs/IMAGE-VIEWER.md)）。
-- **表（CSV / TSV）・JSON**：行合わせとセル編集（[詳細](Docs/TABLE-EDITOR.md)）、JSON構造の正規化。
-- **アーカイブ**：7z / RAR / ZIP / TAR系 / gzip / BZip2 / Z の比較と展開、RAR以外の作成・再梱包（暗号化なし）。内側のファイルも比較できます。
+- **表（CSV / TSV）・JSON**：行合わせ、セル編集、セル範囲（行×列）のコピー・切り取り・削除・貼り付け（[詳細](Docs/TABLE-EDITOR.md#セル範囲の操作)）、JSON構造の正規化。
+- **アーカイブ**：7z / RAR / ZIP / TAR系 / gzip / BZip2 / Z の比較と展開、RAR以外の作成・再梱包（暗号化なし）。内側のファイルも比較でき、内側のアーカイブも再梱包と全件展開ができます。圧縮を重ねた形式（TAR系を除く `zip.gz` など）の新規作成は未対応です。
 - **XML / HTML / Web応答 / Office**：比較用テキストへの変換（[詳細](Src/DiffBeacon.Providers/README.md)）。
 
 ## 保存と共有
@@ -46,7 +55,7 @@ Windows x64 / ARM64、macOS 14.0 以降（Apple Silicon）。macOS Intel は配�
 - **プロジェクト**：全タブの入力パスと設定を保存します。旧 `.WinMerge` も読めます。未保存の編集とマージの採用状態は含まれません。
 - **アーカイブ内の編集**：元アーカイブへは書き戻さず、作業版として保持します。次回へ残すにはプロジェクトを保存し、JSONと `<JSONファイル名>.assets` を一緒に移動してください。この本文は、元が暗号化アーカイブでも暗号化されません。
 - **レポート**：「ツール > レポートの生成」でHTMLを保存します。
-- **包装**：「比較を包装…」で文書・レポート・パッチ・プロジェクトを1つのアーカイブにします。展開して `project.json` を開くと再開できます。
+- **包装**：「比較を包装…」で文書・レポート・パッチ・プロジェクトを1つのアーカイブにします。展開して `project.json` を開くと再開できます。「一時ZIPを作成してクリップボードへコピー」は保存先を選ばずにコピーします。この一時ZIPはウィンドウを閉じると削除します（異常終了した分は一時フォルダーに残ります）。
 
 ## コマンドライン
 
@@ -58,9 +67,13 @@ DiffBeacon --table LEFT RIGHT [--base BASE]
 DiffBeacon --image LEFT [MIDDLE] RIGHT
 DiffBeacon --word-diff LEFT RIGHT
 DiffBeacon --archive-create SOURCE OUTPUT
+DiffBeacon --archive-source-repack DESCRIPTOR OUTPUT [--output-gzip-name-code-page N] [--password-stdin]
+DiffBeacon --archive-source-extract DESCRIPTOR NEW_DIR [--password-stdin]
 DiffBeacon --report-project project.json report.html
 DiffBeacon --package-project project.json comparison.zip --report --patch
 ```
+
+`--archive-source-*` は、内側のアーカイブを指定するJSON（[書式](Src/DiffBeacon.Providers/README.md#明示した内包アーカイブの入力)）を `DESCRIPTOR` に渡します。
 
 比較の終了コードは0が一致、1が差分・競合、2がエラーです。レポート生成は差分があっても成功なら0です。
 

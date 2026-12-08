@@ -51,6 +51,9 @@ public static class Program
             return HeadlessSelfTest.Run(args[1], tableHeadersOnly: true);
         if (args.Length == 3 && args[0] == "--self-test" && args[2] == "--table-raw-search-only")
             return HeadlessSelfTest.Run(args[1], tableRawSearchOnly: true);
+        // 表のセル範囲の選択・コピー・切り取り・削除・貼り付けだけを検証する。
+        if (args.Length == 3 && args[0] == "--self-test" && args[2] == "--table-rectangle-only")
+            return HeadlessSelfTest.Run(args[1], tableRectangleOnly: true);
 if (args.Length == 3 && args[0] == "--self-test" && args[2] == "--table-column-ignore-only")
     return HeadlessSelfTest.Run(args[1], tableColumnIgnoreOnly: true);
         if (args.Length == 3 && args[0] == "--self-test" && args[2] == "--line-transform-only")

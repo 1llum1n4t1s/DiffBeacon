@@ -42,7 +42,7 @@ internal static class CommandLine
                     + "--archive-list ARCHIVE [--password-stdin]\n--archive-compare LEFT RIGHT [--password-stdin]\n--archive-entry ARCHIVE ENTRY OUTPUT [--password-stdin]\n--archive-repack INPUT OUTPUT [--password-stdin]\n--archive-extract INPUT NEW_DIRECTORY [--password-stdin]\n--archive-create SOURCE_FILE_OR_DIRECTORY OUTPUT\n"
                     + "archive create/repack gzip output: --output-gzip-name-code-page N\narchive read options: --gzip-name-code-page N --gzip-payload-kind auto|file|tar --compression-payload-kind auto|file|tar\narchive compare right overrides: --right-gzip-name-code-page N --right-gzip-payload-kind auto|file|tar --right-compression-payload-kind auto|file|tar\n"
                     + "--merge BASE LEFT RIGHT OUTPUT\n--merge-select BASE LEFT RIGHT OUTPUT LEFT|BASE|RIGHT\n--patch-create LEFT RIGHT OUTPUT\n--patch-apply SOURCE PATCH OUTPUT\n"
-                    + "--archive-source-list DESCRIPTOR_JSON [--password-stdin]\n--archive-source-entry DESCRIPTOR_JSON ENTRY OUTPUT [--password-stdin]\n"
+                    + "--archive-source-list DESCRIPTOR_JSON [--password-stdin]\n--archive-source-entry DESCRIPTOR_JSON ENTRY OUTPUT [--password-stdin]\n--archive-source-repack DESCRIPTOR_JSON OUTPUT [--output-gzip-name-code-page N] [--password-stdin]\n--archive-source-extract DESCRIPTOR_JSON NEW_DIRECTORY [--password-stdin]\n"
                     + "--self-test OUTPUT_DIRECTORY\nExit: 0 equal/success, 1 differences/conflicts, 2 error");
                 return 0;
             }
@@ -58,7 +58,8 @@ internal static class CommandLine
             if (command == "--image") return await ImageCommands.RunAsync(args);
             if (command == "--package-project") return await PackageCommands.RunAsync(args);
             if (command == "--report-project") return await ReportCommands.RunAsync(args);
-            if (command is "--archive-source-list" or "--archive-source-entry") return await ArchiveSourceCommands.RunAsync(args);
+            if (command is "--archive-source-list" or "--archive-source-entry" or "--archive-source-repack" or "--archive-source-extract")
+                return await ArchiveSourceCommands.RunAsync(args);
             if (command.StartsWith("--archive-", StringComparison.Ordinal)) return await ArchiveCommands.RunAsync(args);
             var required = command switch { "--merge" => 5, "--merge-select" => 6, "--patch-create" or "--patch-apply" => 4, _ => 3 };
             if (args.Length < required) throw new ArgumentException("引数が不足しています。--help を参照してください。");

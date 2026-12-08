@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using DiffBeacon.Core;
@@ -100,6 +101,7 @@ public sealed partial class TablePanel : DockPanel
         Button(editing, "列幅を内容に合わせる", AutoFitColumnsAsync);
         Button(editing, "前の列", () => { _firstColumn = Math.Max(0, _firstColumn - ColumnsPerPage); UpdateRows(); return Task.CompletedTask; });
         Button(editing, "次の列", () => { if (_firstColumn + ColumnsPerPage < Comparison.ColumnCount) _firstColumn += ColumnsPerPage; UpdateRows(); return Task.CompletedTask; });
+        AddRectangleActions(editing);
         top.Children.Add(editing);
         var exclusions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         foreach (var control in new Control[] { new TextBlock { Text = "行対応から除外する列（1から）" }, _ignoreColumn, _ignoreColumnScope })
@@ -150,15 +152,17 @@ public sealed partial class TablePanel : DockPanel
     private void Button(Panel panel, string label, Func<Task> action, string? name = null)
     {
         var button = new Button { Content = label, Margin = new Thickness(4), Name = name };
-        button.Click += async (_, _) =>
-        {
-            if (_busy) return;
-            try { _busy = true; PendingOperation = action(); await PendingOperation; }
-            catch (OperationCanceledException) { _status.Text = "表の操作を中止しました。"; }
-            catch (Exception exception) { _status.Text = exception.Message; }
-            finally { _busy = false; }
-        };
+        button.Click += async (_, _) => await RunAsync(action);
         panel.Children.Add(button);
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_busy) return;
+        try { _busy = true; PendingOperation = action(); await PendingOperation; }
+        catch (OperationCanceledException) { _status.Text = "表の操作を中止しました。"; }
+        catch (Exception exception) { _status.Text = exception.Message; }
+        finally { _busy = false; }
     }
 
     private Task ChangeColumnIgnoreAsync(bool append)
@@ -300,9 +304,16 @@ public sealed partial class TablePanel : DockPanel
                 };
                 // 差分色の上は本家どおり黒文字にし、ダークテーマでも読めるようにする。等しいセルはテーマの文字色を継承する。
                 if (cell is null || kind != DiffKind.Equal) ((TextBlock)border.Child).Foreground = WinMergeColors.DifferenceText;
-                border.PointerPressed += (_, _) =>
+                var position = new CellPosition(side, alignedRow, column);
+                border.Tag = position; ApplyRangeHighlight(border, position);
+                border.PointerPressed += (_, args) =>
                 {
-                    try { SelectCell(selectedSide, alignedRow, selectedColumn); }
+                    try
+                    {
+                        if (args.KeyModifiers.HasFlag(KeyModifiers.Shift) && _selectedRow >= 0 && _selectedSide == selectedSide)
+                            ExtendRange(alignedRow, selectedColumn);
+                        else SelectCell(selectedSide, alignedRow, selectedColumn);
+                    }
                     catch (Exception exception) { _status.Text = exception.Message; }
                 };
                 Grid.SetColumn(border, visibleColumn + 1); cells.Children.Add(border);
@@ -361,7 +372,14 @@ public sealed partial class TablePanel : DockPanel
                 var border = new Border
                 {
                     Padding = new Thickness(6), BorderThickness = new Thickness(.5), BorderBrush = Brushes.Gray,
-                    Background = WinMergeColors.FrameFace, Child = label
+                    Background = WinMergeColors.FrameFace, Child = label, Cursor = new Cursor(StandardCursorType.Hand)
+                };
+                var headerSide = side;
+                ToolTip.SetTip(border, "クリックすると列全体を選択します。");
+                border.PointerPressed += (_, _) =>
+                {
+                    try { SelectColumn(headerSide, column); }
+                    catch (Exception exception) { _status.Text = exception.Message; }
                 };
                 Grid.SetColumn(border, visibleColumn + 1); cells.Children.Add(border);
             }
@@ -516,6 +534,7 @@ public sealed partial class TablePanel : DockPanel
         if ((uint)side >= (uint)Comparison.Documents.Count || (uint)alignedRow >= (uint)Comparison.Rows.Count || (uint)column >= (uint)Comparison.ColumnCount)
             throw new ArgumentOutOfRangeException(nameof(column), "存在するペイン・行・列を選択してください。");
         var cell = Comparison.GetCell(side, alignedRow, column);
+        ClearRange();
         _selectedSide = side; _selectedRow = alignedRow; _selectedColumn = column;
         if (column < _firstColumn || column >= _firstColumn + ColumnsPerPage)
         { _firstColumn = column / ColumnsPerPage * ColumnsPerPage; UpdateRows(); }
@@ -613,7 +632,7 @@ public sealed partial class TablePanel : DockPanel
         var comparison = await _compare();
         if (_selectedSide != side || _selectedRow != row || _selectedColumn != column || CellEditor.Text != draft)
             throw new InvalidOperationException("再比較中にセルの選択・編集が変更されました。操作をやり直してください。");
-        ClearSearchSelection(); Comparison = comparison; UpdateRows();
+        ClearSearchSelection(); _rangeRow = -1; _rangeColumn = -1; Comparison = comparison; UpdateRows();
         if (sourceRow is not null)
         {
             for (var index = 0; index < Comparison.Rows.Count; index++)

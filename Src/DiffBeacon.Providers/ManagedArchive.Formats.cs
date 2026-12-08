@@ -73,8 +73,15 @@ public sealed partial class ManagedArchive
         var source = ValidateLocalPath(sourcePath, true);
         var destination = ValidateLocalPath(destinationPath, false);
         if (ArchivePaths.SameFile(source, destination)) throw new IOException("元アーカイブと出力先には別のパスが必要です。");
-        SaveOutput(destination, format, token, write =>
-            Read(source, password, token, entry => !entry.IsDirectory, (entry, content) =>
+        RepackEntries(destination, format, token, writeOptions,
+            consume => Read(source, password, token, entry => !entry.IsDirectory, consume));
+    }
+
+    // readは全入力の検証が成功した場合だけ戻る。例外時はSaveOutputが公開せず一時出力を消す。
+    private void RepackEntries(string destination, string format, CancellationToken token,
+        ManagedArchiveWriteOptions? writeOptions, Action<Action<ManagedArchiveEntry, MemoryStream?>> read)
+        => SaveOutput(destination, format, token, write =>
+            read((entry, content) =>
             {
                 token.ThrowIfCancellationRequested();
                 if (content is null) write(entry.Path, null, entry.LastModifiedTime);
@@ -85,7 +92,6 @@ public sealed partial class ManagedArchive
                     write(entry.Path, bounded, entry.LastModifiedTime);
                 }
             }), writeOptions);
-    }
 
     private void SaveOutput(string destination, string format, CancellationToken token,
         Action<Action<string, Stream?, DateTime?>> populate, ManagedArchiveWriteOptions? writeOptions = null, Action<string, Action>? publishOutput = null)
@@ -223,6 +229,14 @@ public sealed partial class ManagedArchive
     {
         var source = ValidateLocalPath(sourcePath, true);
         var destination = ValidateExtractionDestination(destinationDirectory);
+        ExtractEntries(destination, long.MaxValue, cancellationToken,
+            consume => Read(source, password, cancellationToken, entry => !entry.IsDirectory, consume));
+    }
+
+    // destinationは検証済みの未存在パス。readが全検証を終えて戻った後だけ公開する。
+    private void ExtractEntries(string destination, long maximumTotalBytes, CancellationToken cancellationToken,
+        Action<Action<ManagedArchiveEntry, MemoryStream?>> read)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, $".diffbeacon-{Guid.NewGuid():N}.extract.tmp");
         var created = false;
@@ -232,7 +246,8 @@ public sealed partial class ManagedArchive
             Directory.CreateDirectory(temporary);
             created = true;
             var directoryTimes = new List<(string Path, DateTime Time)>();
-            Read(source, password, cancellationToken, entry => !entry.IsDirectory, (entry, content) =>
+            long total = 0;
+            read((entry, content) =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var target = Path.Combine(temporary, entry.Path.Replace('/', Path.DirectorySeparatorChar));
@@ -244,10 +259,12 @@ public sealed partial class ManagedArchive
                 }
                 else
                 {
+                    if (content!.Length > maximumTotalBytes - total) throw new InvalidDataException("展開出力のサイズ上限を超えました。");
+                    total += content.Length;
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     using (var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     {
-                        content!.Position = 0;
+                        content.Position = 0;
                         using var bounded = new CheckedStream(output, _limits.MaximumEntryBytes, cancellationToken);
                         content.CopyTo(bounded);
                         output.Flush(flushToDisk: true);

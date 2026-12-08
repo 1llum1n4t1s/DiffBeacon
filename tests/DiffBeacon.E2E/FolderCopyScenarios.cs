@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -134,142 +135,7 @@ internal static class FolderCopyScenarios
         await File.WriteAllTextAsync(Path.Combine(work, "gui.stderr.txt"), gui.Stderr, new UTF8Encoding(false));
         await WriteJson(work, "gui-process.json", gui);
         await VerifyGuiListDependencies();
-        var moveReports = Directory.GetFiles(Path.Combine(work, "gui"), "folder-move-observations.json", SearchOption.AllDirectories);
-        check("Folder move GUI observation report", moveReports.Length == 1, "report count=" + moveReports.Length);
-        if (moveReports.Length == 1)
-        {
-            using var moveDocument = JsonDocument.Parse(await File.ReadAllBytesAsync(moveReports[0]));
-            var moveRoot = moveDocument.RootElement;
-            var moveCases = moveRoot.GetProperty("cases").EnumerateArray().ToArray();
-            var expectedMoveCases = OperatingSystem.IsWindows() ? 18 : 17;
-            check("Folder move GUI report complete", moveRoot.GetProperty("complete").GetBoolean()
-                && moveCases.Length == expectedMoveCases, $"case count={moveCases.Length}, expected={expectedMoveCases}");
-            if (moveRoot.GetProperty("complete").GetBoolean() && moveCases.Length == expectedMoveCases)
-            {
-            var success = MoveCase("success");
-            var successSource = FindMoveEntry(success.GetProperty("beforeLeft"), "a.bin");
-            var successAfterSource = FindMoveEntry(success.GetProperty("afterLeft"), "a.bin");
-            var successAfterDestination = FindMoveEntry(success.GetProperty("afterRight"), "a.bin");
-            var successResult = success.GetProperty("result");
-            check("Folder move GUI publishes exact source bytes", success.GetProperty("confirmed").GetBoolean()
-                && successResult.GetProperty("Succeeded").GetBoolean()
-                && successResult.GetProperty("MovedCount").GetInt32() == 1
-                && successAfterSource.ValueKind == JsonValueKind.Undefined
-                && successAfterDestination.ValueKind == JsonValueKind.Object
-                && successAfterDestination.GetProperty("sha256").GetString() == successSource.GetProperty("sha256").GetString(),
-                "source file moves to the selected destination with identical SHA-256");
-            var reverse = MoveCase("right-to-left");
-            check("Folder move GUI supports right to left", MoveSucceeded(reverse, "a.bin")
-                && reverse.GetProperty("sourceSide").GetString() == "Right"
-                && reverse.GetProperty("destinationSide").GetString() == "Left",
-                "right-side source is removed and left-side destination has the exact SHA-256");
-            var multiple = MoveCase("multiple-success");
-            check("Folder move GUI moves every selected file", MoveSucceeded(multiple, "a.bin", "b.bin"),
-                "both selected source files move with their exact SHA-256 values");
-            foreach (var id in new[] { "reject-existing-destination", "reject-directory", "reject-shared-input" })
-            {
-                var rejected = MoveCase(id);
-                check("Folder move GUI rejects safely " + id, !rejected.GetProperty("confirmed").GetBoolean()
-                    && rejected.GetProperty("result").ValueKind == JsonValueKind.Null
-                    && SameMoveSnapshot(rejected.GetProperty("beforeLeft"), rejected.GetProperty("afterLeft"))
-                    && SameMoveSnapshot(rejected.GetProperty("beforeRight"), rejected.GetProperty("afterRight")),
-                    "no confirmation or filesystem change");
-            }
-            var changed = MoveCase("source-changed-after-plan");
-            check("Folder move GUI rechecks source", changed.GetProperty("confirmed").GetBoolean()
-                && !changed.GetProperty("result").GetProperty("MutationOccurred").GetBoolean()
-                && FindMoveEntry(changed.GetProperty("afterLeft"), "a.bin").GetProperty("sha256").GetString()
-                    == Convert.ToHexString(SHA256.HashData(new byte[] { 0x99 }))
-                && SameMoveSnapshot(changed.GetProperty("beforeRight"), changed.GetProperty("afterRight")),
-                "changed source remains and destination is untouched");
-            var partial = MoveCase("partial-second-failure");
-            var moveEntries = partial.GetProperty("result").GetProperty("entries").EnumerateArray()
-                .ToDictionary(entry => entry.GetProperty("RelativePath").GetString()!, entry => entry.GetProperty("status").GetString()!, StringComparer.Ordinal);
-            check("Folder move GUI records partial mutation", partial.GetProperty("result").GetProperty("MutationOccurred").GetBoolean()
-                && moveEntries.GetValueOrDefault("a.bin") == "Moved"
-                && moveEntries.GetValueOrDefault("b.bin") == "Failed"
-                && moveEntries.GetValueOrDefault("c.bin") == "NotExecuted"
-                && FindMoveEntry(partial.GetProperty("afterLeft"), "a.bin").ValueKind == JsonValueKind.Undefined
-                && FindMoveEntry(partial.GetProperty("afterRight"), "a.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(partial.GetProperty("afterLeft"), "b.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(partial.GetProperty("afterLeft"), "c.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(partial.GetProperty("afterRight"), "b.bin").ValueKind == JsonValueKind.Undefined
-                && FindMoveEntry(partial.GetProperty("afterRight"), "c.bin").ValueKind == JsonValueKind.Undefined,
-                "first move retained, failed and not-run source files stay in place");
-
-            var filterChanged = MoveCase("filter-changed-after-hash");
-            check("Folder move GUI cancels after filter changes during hashing", filterChanged.GetProperty("confirmed").GetBoolean()
-                && filterChanged.GetProperty("result").GetProperty("Cancelled").GetBoolean()
-                && !filterChanged.GetProperty("result").GetProperty("MutationOccurred").GetBoolean()
-                && SameMoveSnapshot(filterChanged.GetProperty("beforeLeft"), filterChanged.GetProperty("afterLeft"))
-                && SameMoveSnapshot(filterChanged.GetProperty("beforeRight"), filterChanged.GetProperty("afterRight")),
-                "both roots remain unchanged after the protected filter changes");
-            var destinationAppeared = MoveCase("destination-appears-after-plan");
-            check("Folder move GUI preserves a destination that appears after planning", destinationAppeared.GetProperty("confirmed").GetBoolean()
-                && !destinationAppeared.GetProperty("result").GetProperty("MutationOccurred").GetBoolean()
-                && FindMoveEntry(destinationAppeared.GetProperty("afterSource"), "a.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(destinationAppeared.GetProperty("afterDestination"), "a.bin").GetProperty("sha256").GetString()
-                    == Convert.ToHexString(SHA256.HashData(new byte[] { 0x66 })),
-                "the source stays in place and the concurrently created destination is not overwritten");
-            var partialCancel = MoveCase("partial-cancel-after-first");
-            var cancelledEntries = partialCancel.GetProperty("result").GetProperty("entries").EnumerateArray()
-                .ToDictionary(entry => entry.GetProperty("RelativePath").GetString()!, entry => entry.GetProperty("status").GetString()!, StringComparer.Ordinal);
-            check("Folder move GUI records partial cancellation", partialCancel.GetProperty("result").GetProperty("Cancelled").GetBoolean()
-                && cancelledEntries.GetValueOrDefault("a.bin") == "Moved"
-                && cancelledEntries.GetValueOrDefault("b.bin") == "Cancelled"
-                && cancelledEntries.GetValueOrDefault("c.bin") == "NotExecuted"
-                && FindMoveEntry(partialCancel.GetProperty("afterSource"), "a.bin").ValueKind == JsonValueKind.Undefined
-                && FindMoveEntry(partialCancel.GetProperty("afterDestination"), "a.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(partialCancel.GetProperty("afterSource"), "b.bin").ValueKind == JsonValueKind.Object
-                && FindMoveEntry(partialCancel.GetProperty("afterSource"), "c.bin").ValueKind == JsonValueKind.Object,
-                "first file remains moved, the cancelled and unexecuted files remain at source");
-            if (OperatingSystem.IsWindows())
-            {
-                var alternateStream = MoveCase("preserve-alternate-stream");
-                check("Folder move GUI retains alternate stream test result", MoveSucceeded(alternateStream, "a.bin"),
-                    "Windows same-volume move passes the independent ADS assertion in the app self-check");
-            }
-            foreach (var direction in new[] { "LeftToRight", "RightToLeft", "LeftToMiddle", "MiddleToLeft", "MiddleToRight", "RightToMiddle" })
-            {
-                var threeWay = MoveCase("threeway-" + direction);
-                var sourceSide = threeWay.GetProperty("sourceSide").GetString()!;
-                var destinationSide = threeWay.GetProperty("destinationSide").GetString()!;
-                var untouchedSide = new[] { "Left", "Middle", "Right" }.Single(side => side != sourceSide && side != destinationSide);
-                check("Folder move GUI honors three-way direction " + direction, MoveSucceeded(threeWay, "a.bin")
-                    && threeWay.GetProperty("result").GetProperty("MovedCount").GetInt32() == 1
-                    && SideSnapshot(threeWay, untouchedSide, before: true).GetRawText()
-                        == SideSnapshot(threeWay, untouchedSide, before: false).GetRawText(),
-                    $"{sourceSide} moves to {destinationSide}; {untouchedSide} remains byte-for-byte unchanged");
-            }
-
-            JsonElement MoveCase(string id) => moveCases.SingleOrDefault(value => value.GetProperty("name").GetString() == id);
-            JsonElement FindMoveEntry(JsonElement snapshot, string path) => snapshot.EnumerateArray()
-                .FirstOrDefault(entry => entry.GetProperty("path").GetString() == path);
-            bool MoveSucceeded(JsonElement item, params string[] paths)
-            {
-                if (item.ValueKind != JsonValueKind.Object || !item.GetProperty("confirmed").GetBoolean()) return false;
-                var result = item.GetProperty("result");
-                if (result.ValueKind != JsonValueKind.Object || !result.GetProperty("Succeeded").GetBoolean()
-                    || result.GetProperty("MovedCount").GetInt32() != paths.Length) return false;
-                return paths.All(path =>
-                {
-                    var beforeSource = FindMoveEntry(item.GetProperty("beforeSource"), path);
-                    return beforeSource.ValueKind == JsonValueKind.Object
-                        && FindMoveEntry(item.GetProperty("afterSource"), path).ValueKind == JsonValueKind.Undefined
-                        && FindMoveEntry(item.GetProperty("beforeDestination"), path).ValueKind == JsonValueKind.Undefined
-                        && FindMoveEntry(item.GetProperty("afterDestination"), path).ValueKind == JsonValueKind.Object
-                        && FindMoveEntry(item.GetProperty("afterDestination"), path).GetProperty("sha256").GetString()
-                            == beforeSource.GetProperty("sha256").GetString();
-                });
-            }
-            static JsonElement SideSnapshot(JsonElement item, string side, bool before)
-            {
-                var name = (before ? "before" : "after") + side;
-                return item.GetProperty(name);
-            }
-            static bool SameMoveSnapshot(JsonElement first, JsonElement second) => first.GetRawText() == second.GetRawText();
-            }
-        }
+        await VerifyMovesAsync(Path.Combine(work, "gui"), check);
 
         var trashReports = Directory.GetFiles(Path.Combine(work, "gui"), "folder-trash-observations.json", SearchOption.AllDirectories);
         check("Folder trash GUI observation report", trashReports.Length == 1, "report count=" + trashReports.Length);
@@ -659,6 +525,194 @@ print(json.dumps({'passed':True,'cases':len(rows),'pngs':len(rows),'outputProtec
             return record;
         }
     }
+
+    // 移動の期待値はアプリの観測JSONから導かず、ここで固定する。Treeは実行後のcase全体（各rootの親を含む）で、
+    // "dir/"、"file=hex"、末尾"!r"は読取り専用、"path:name=hex"はADS。Statusesの+は上書き、~は退避残り。
+    private sealed record MoveExpectation(string Name, bool Confirmed, string? Outcome, bool Mutation, string Statuses, string Tree);
+
+    private static IEnumerable<MoveExpectation> MoveExpectations()
+    {
+        yield return new("success", true, "ok", true, "a.bin=Moved", "left/ right/ right/a.bin=11");
+        yield return new("right-to-left", true, "ok", true, "a.bin=Moved", "left/ right/ left/a.bin=11");
+        yield return new("multiple-success", true, "ok", true, "a.bin=Moved;b.bin=Moved", "left/ right/ right/a.bin=11 right/b.bin=22");
+        yield return new("overwrite-file", true, "ok", true, "a.bin=Moved+", "left/ right/ right/a.bin=11");
+        yield return new("merge-directory", true, "ok", true,
+            "tree=Moved;tree/leaf.bin=Moved+;tree/only-source.bin=Moved;tree/sub=Moved;tree/sub/new.bin=Moved",
+            "left/ right/ right/tree/ right/tree/leaf.bin=55 right/tree/only-destination.bin=67 right/tree/only-source.bin=57 right/tree/sub/ right/tree/sub/new.bin=58");
+        yield return new("directory-whole", true, "ok", true,
+            "tree=Moved;tree/empty=Moved;tree/leaf.bin=Moved;tree/sub=Moved;tree/sub/new.bin=Moved",
+            "left/ right/ right/tree/ right/tree/empty/ right/tree/leaf.bin=55!r right/tree/sub/ right/tree/sub/new.bin=58"
+            + (OperatingSystem.IsWindows() ? " right/tree/:dir-stream=A1 right/tree/leaf.bin:move-stream=5AA5" : ""));
+        yield return new("replace-file-with-directory", true, "ok", true, "tree=Moved+;tree/leaf.bin=Moved",
+            "left/ right/ right/tree/ right/tree/leaf.bin=55");
+        yield return new("replace-directory-with-file", true, "ok", true, "node=Moved+", "left/ right/ right/node=11");
+        yield return new("create-parent", true, "ok", true, "tree/leaf.bin=Moved",
+            "left/ left/tree/ right/ right/tree/ right/tree/leaf.bin=55");
+        yield return new("reject-readonly-destination", false, null, false, "", "left/ left/a.bin=11 right/ right/a.bin=44!r");
+        yield return new("reject-readonly-side", false, null, false, "", "left/ left/a.bin=11 right/");
+        yield return new("reject-shared-input", false, null, false, "", "left/ left/a.bin=11 right/");
+        yield return new("reject-shared-root-inside", false, null, false, "",
+            "left/ left/tree/ left/tree/inner/ left/tree/inner/leaf.bin=55 right/");
+        yield return new("cancel-confirmation", true, null, false, "", "left/ left/a.bin=11 right/ right/a.bin=44");
+        yield return new("source-changed-after-plan", true, "failed", false, "a.bin=Failed", "left/ left/a.bin=99 right/");
+        yield return new("member-added-after-plan", true, "failed", false, "tree=Failed;tree/leaf.bin=NotExecuted",
+            "left/ left/tree/ left/tree/late.bin=77 left/tree/leaf.bin=55 right/");
+        yield return new("destination-changed-after-confirmation", true, "failed", false, "a.bin=Failed",
+            "left/ left/a.bin=11 right/ right/a.bin=45");
+        yield return new("destination-changed-before-retire", true, "failed", true, "a.bin=Failed",
+            "left/ left/a.bin=11 right/ right/a.bin=45");
+        yield return new("replace-rename-failure", true, "failed", true, "a.bin=Failed", "left/ left/a.bin=11 right/ right/a.bin=44");
+        yield return new("replace-restore-failure", true, "failed", true, "a.bin=Failed~",
+            "left/ left/a.bin=11 right/ right/.diffbeacon-move-*=44");
+        yield return new("replace-delete-failure", true, "failed", true, "a.bin=Moved+~;b.bin=NotExecuted",
+            "left/ left/b.bin=22 right/ right/.diffbeacon-move-*=44 right/a.bin=11");
+        yield return new("partial-second-failure", true, "failed", true, "a.bin=Moved;b.bin=Failed;c.bin=NotExecuted",
+            "left/ left/b.bin=22 left/c.bin=33 right/ right/a.bin=11");
+        yield return new("partial-cancel-after-first", true, "cancelled", true, "a.bin=Moved;b.bin=Cancelled;c.bin=NotExecuted",
+            "left/ left/b.bin=22 left/c.bin=33 right/ right/a.bin=11");
+        yield return new("cancel-during-merge", true, "cancelled", true,
+            "tree=NotExecuted;tree/a.bin=Moved;tree/b.bin=Cancelled;tree/c.bin=NotExecuted",
+            "left/ left/tree/ left/tree/b.bin=22 left/tree/c.bin=33 right/ right/tree/ right/tree/a.bin=11 right/tree/keep.bin=67");
+        yield return new("filter-changed-after-hash", true, "cancelled", false, "a.bin=Cancelled", "left/ left/a.bin=11 right/");
+        yield return new("destination-appears-after-plan", true, "failed", false, "a.bin=Failed",
+            "left/ left/a.bin=11 right/ right/a.bin=66");
+        yield return new("source-retained-new-child", true, "retained", true, "tree=SourceRetained;tree/leaf.bin=Moved",
+            "left/ left/tree/ left/tree/late.bin=77 right/ right/tree/ right/tree/keep.bin=67 right/tree/leaf.bin=55");
+        yield return new("reject-other-volume", true, "failed", false, "a.bin=Failed", "left/ left/a.bin=11 right/");
+        if (OperatingSystem.IsWindows())
+        {
+            yield return new("preserve-alternate-stream", true, "ok", true, "a.bin=Moved",
+                "left/ right/ right/a.bin=11 right/a.bin:move-stream=5AA5");
+            yield return new("source-retained-directory-stream", true, "retained", true, "tree=SourceRetained;tree/leaf.bin=Moved",
+                "left/ left/tree/ left/tree/:dir-stream=A1 right/ right/tree/ right/tree/leaf.bin=55");
+        }
+        foreach (var (direction, source, destination, third) in new[]
+        {
+            ("LeftToRight", "left", "right", "middle"), ("RightToLeft", "right", "left", "middle"),
+            ("LeftToMiddle", "left", "middle", "right"), ("MiddleToLeft", "middle", "left", "right"),
+            ("MiddleToRight", "middle", "right", "left"), ("RightToMiddle", "right", "middle", "left")
+        })
+            yield return new("threeway-" + direction, true, "ok", true, "a.bin=Moved",
+                $"{source}/ {destination}/ {destination}/a.bin=11 {third}/ {third}/a.bin=77");
+        yield return new("threeway-directory", true, "ok", true, "tree=Moved;tree/leaf.bin=Moved",
+            "left/ left/tree/ left/tree/leaf.bin=77 middle/ right/ right/tree/ right/tree/leaf.bin=55 right/tree/old.bin=67");
+    }
+
+    private static async Task VerifyMovesAsync(string gui, Action<string, bool, string> check)
+    {
+        var reports = Directory.GetFiles(gui, "folder-move-observations.json", SearchOption.AllDirectories);
+        check("Folder move GUI observation report", reports.Length == 1, "report count=" + reports.Length);
+        if (reports.Length != 1) return;
+        using var document = JsonDocument.Parse(await File.ReadAllBytesAsync(reports[0]));
+        var root = document.RootElement;
+        var cases = root.GetProperty("cases").EnumerateArray().ToArray();
+        var expectations = MoveExpectations().ToArray();
+        var expectedCount = OperatingSystem.IsWindows() ? 37 : 35;
+        check("Folder move GUI report complete", root.GetProperty("complete").GetBoolean()
+            && cases.Length == expectedCount && expectations.Length == expectedCount
+            && cases.Select(item => item.GetProperty("name").GetString()).Order(StringComparer.Ordinal)
+                .SequenceEqual(expectations.Select(item => item.Name).Order(StringComparer.Ordinal)),
+            $"case count={cases.Length}, expected={expectedCount}");
+        var fixedTime = new DateTime(2002, 3, 4, 5, 6, 7, DateTimeKind.Utc);
+        foreach (var expected in expectations)
+        {
+            var item = cases.SingleOrDefault(value => value.GetProperty("name").GetString() == expected.Name);
+            if (item.ValueKind != JsonValueKind.Object) { check("Folder move GUI case " + expected.Name, false, "missing"); continue; }
+            var caseRoot = Path.Combine(Path.GetDirectoryName(reports[0])!, "move-" + expected.Name);
+            var actual = ObserveMoveTree(caseRoot);
+            var wanted = expected.Tree.Split(' ').Order(StringComparer.Ordinal).ToArray();
+            check("Folder move independent disk state " + expected.Name, actual.SequenceEqual(wanted),
+                "actual=" + string.Join(" ", actual));
+            check("Folder move independent file times " + expected.Name,
+                Directory.EnumerateFiles(caseRoot, "*", SearchOption.AllDirectories).All(path => File.GetLastWriteTimeUtc(path) == fixedTime)
+                && (expected.Outcome is not null || Directory.EnumerateDirectories(caseRoot, "*", SearchOption.AllDirectories)
+                    .All(path => Directory.GetLastWriteTimeUtc(path) == fixedTime))
+                && (expected.Name != "directory-whole"
+                    || Directory.GetLastWriteTimeUtc(Path.Combine(caseRoot, "right", "tree")) == fixedTime),
+                "rename preserves file times; rejected cases also preserve directory times");
+
+            var result = item.GetProperty("result");
+            var entries = result.ValueKind == JsonValueKind.Object ? result.GetProperty("entries").EnumerateArray().ToArray() : [];
+            var outcome = result.ValueKind != JsonValueKind.Object ? null
+                : result.GetProperty("Cancelled").GetBoolean() ? "cancelled"
+                : result.GetProperty("Reason").ValueKind != JsonValueKind.Null ? "failed"
+                : entries.Any(entry => entry.GetProperty("status").GetString() == "SourceRetained") ? "retained"
+                : result.GetProperty("Succeeded").GetBoolean() ? "ok" : "failed";
+            var statuses = string.Join(";", entries.OrderBy(entry => entry.GetProperty("RelativePath").GetString(), StringComparer.Ordinal)
+                .Select(entry => entry.GetProperty("RelativePath").GetString() + "=" + entry.GetProperty("status").GetString()
+                    + (entry.GetProperty("Overwritten").GetBoolean() ? "+" : "")
+                    + (entry.GetProperty("RetiredPath").ValueKind == JsonValueKind.Null ? "" : "~")));
+            check("Folder move reported result " + expected.Name, item.GetProperty("confirmed").GetBoolean() == expected.Confirmed
+                && outcome == expected.Outcome
+                && (result.ValueKind == JsonValueKind.Object && result.GetProperty("MutationOccurred").GetBoolean()) == expected.Mutation
+                && statuses == expected.Statuses
+                && entries.Where(entry => entry.GetProperty("RetiredPath").ValueKind != JsonValueKind.Null)
+                    .All(entry => File.ReadAllBytes(entry.GetProperty("RetiredPath").GetString()!).AsSpan().SequenceEqual(new byte[] { 0x44 })),
+                $"outcome={outcome}, statuses={statuses}");
+        }
+    }
+
+    private static string[] ObserveMoveTree(string caseRoot)
+    {
+        var lines = new List<string>();
+        foreach (var path in Directory.EnumerateFileSystemEntries(caseRoot, "*", SearchOption.AllDirectories))
+        {
+            var directory = Directory.Exists(path);
+            var relative = Path.GetRelativePath(caseRoot, path).Replace('\\', '/');
+            var name = Path.GetFileName(path);
+            if (name.StartsWith(".diffbeacon-move-", StringComparison.Ordinal))
+                relative = relative[..^name.Length] + ".diffbeacon-move-*";
+            var line = directory ? relative + "/" : relative + "=" + Convert.ToHexString(File.ReadAllBytes(path));
+            if (!directory && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0) line += "!r";
+            lines.Add(line);
+            if (!OperatingSystem.IsWindows()) continue;
+            foreach (var stream in NamedStreams(path))
+                lines.Add($"{relative}{(directory ? "/" : "")}:{stream}={Convert.ToHexString(File.ReadAllBytes(path + ":" + stream))}");
+        }
+        return lines.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private static List<string> NamedStreams(string path)
+    {
+        var names = new List<string>();
+        var handle = FindFirstStreamW(@"\\?\" + Path.GetFullPath(path), 0, out var data, 0);
+        if (handle == -1)
+        {
+            var error = Marshal.GetLastWin32Error();
+            // 38はディレクトリにストリームがない場合。
+            return error == 38 ? names : throw new IOException($"ストリームを列挙できません ({error}): {path}");
+        }
+        try
+        {
+            do
+            {
+                if (data.Name != "::$DATA") names.Add(data.Name[1..data.Name.LastIndexOf(':')]);
+            }
+            while (FindNextStreamW(handle, out data));
+            var error = Marshal.GetLastWin32Error();
+            if (error != 38) throw new IOException($"ストリームを列挙できません ({error}): {path}");
+        }
+        finally { FindClose(handle); }
+        return names;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StreamData
+    {
+        public long Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 296)] public string Name;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint FindFirstStreamW(string fileName, int infoLevel, out StreamData data, uint flags);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindNextStreamW(nint handle, out StreamData data);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindClose(nint handle);
 
     private static string Within(string root, string relative)
     {

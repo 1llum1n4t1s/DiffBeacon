@@ -24,6 +24,8 @@
 
 `.flt`関数本体は`--folder-replace-lists-only`、一般行変換のリストは`--line-transform-replace-lists-only`で限定実行します。
 
+`--folder-copy-only`は移動も実ボタンで検証します。ケースはWindowsで37件、その他で35件です（差は名前付きストリームの2件）。ファイルとディレクトリ、左右と三者の6方向、上書き・統合・種別の置換・親の作成、読取り専用や保護対象と別ボリューム（差し込みで再現）の拒否、確認の取消、計画後の変化、退避の復元と削除の失敗、部分失敗・中止、移動元に残る場合を含みます。`folder-move-observations.json`は`complete`と`cases`（`name`・`confirmed`・`result`）を持ち、`result`は成否・中止・変更の有無・移動件数・理由と、項目ごとの状態・上書き・退避パスです。ディスクの状態はJSONに持たず、runnerが`move-<name>`以下を直接読んで、内容・読取り専用属性・名前付きストリーム・ファイル日時を固定の期待値と照合します。
+
 `--folder-copy-only`は、別タブがコピー先を置換リスト依存として公開直前に採用する場合、依存採用を公開区間からqueueする場合、取消、公開失敗、新規親ディレクトリ、空ディレクトリの6ケースも実行します。最終検査と変更を同じ同期UI区間へ渡し、前者は元bytesを保持して拒否、queued採用はatomic公開後に完了することを実ボタンで確認します。`folder-copy-publication-observations.json`へ順序・SHA・日時・staging清掃を残し、独立readerが実bytesと空ディレクトリのstatを照合します。PNGは固定layout readerの予約名と分けた`folder-publication-*.png`です。
 
 2026-10-23のWindows x64 Release限定E2Eは156成功／0失敗／1 Mac専用skip、78命令。管理者STAのGUI子processは1,127成功／0失敗、既存依存5件・出力保護12件・公開6件のreaderと固定FolderSync readerも合格しました。証拠は`D:\Claude\DiffBeacon\folder-publication-20261023-r1/e2e-final-r2`。全体E2E・全体UI・Native AOT・macOS実行は別工程です。旧r1のPNG接頭辞衝突による固定reader失敗は保全し、名前修正後のr2成功へ読み替えません。
@@ -361,6 +363,14 @@ Invoke-DevDotnet $e2eDll --app $appDll --output $runRoot/e2e/table-column-range 
 
 限定成功を全体E2E・全体UI・Native AOT・他RIDの資格へ読み替えません。入力・出力・終了コード・stdout／stderr・`assertions.json`・`table-column-range`のJSON／CSV／HTML・UIのJSON／PNGを外部の `$runRoot` へ保持してください。
 
+## 表のセル範囲の操作
+
+`--table-rectangle-only` は、E2E runner から実アプリの headless UI を起動し、Shift+クリック／Shift+矢印／列見出しの範囲選択、列ページをまたぐ範囲、コピー・切り取り・削除・左上からの貼り付け（端の切り捨て）、一回の Undo／Redo、元行のない行の除外、保存時の BOM と改行の保持を確認します。未反映のセル編集、古い座標、読取り専用と祖先、セルのない位置、禁止された引用内改行の拒否も照合します。クリップボードは検証用の差し替えを使います。限定実行は全体E2Eの代替にしません。
+
+```powershell
+Invoke-DevDotnet $e2eDll --app $appDll --output $runRoot/e2e/table-rectangle --table-rectangle-only
+```
+
 ## Text行ブックマーク
 
 左右のTextペインで通常ブックマークと番号付き10枠を操作し、側別一覧、次／前への周回移動、行挿入／削除時の位置追従・除去、原文保持を確認します。アプリ全体UI自己検証にも登録されています。出力は外部の `$runRoot` に保存してください。
@@ -389,8 +399,11 @@ Invoke-DevDotnet $app --self-test $runRoot/verification/find --find-replace-only
 
 「編集」メニューの切り取り・コピー・貼り付け・すべて選択、ブックマークの小メニュー（Ctrl+F2／F2／Shift+F2／すべてクリア）、本文の右クリックメニューを確認します。クリップボードは検証用の差し替え（`DiffClipboardBridge`）を使い、利用者のクリップボードを置き換えません。ゴースト行をまたぐコピーが本物の本文だけを渡すこと（メニューとエディターのキーの両方）、切り取り・貼り付けが一回の元に戻すで戻ること、貼り付けた改行がその行の改行にそろい目印の文字が入らないこと、クリップボードを待つ間に本文が変わったら貼り付けないこと、読取り専用の側の切り取りの拒否、ブックマークの作成・移動・回り込み・すべてクリアを、文字列で書いた期待値と照合します。行番号の欄の印は `edit-bookmark-margin.png` で確認します。アプリ全体UI自己検証にも登録されています。
 
+矩形選択は、ゴースト行を除くコピー、貼り付け・Delete・Backspace・文字入力と一回の元に戻す／やり直し、Enter・Shift+Enter・Shift+Tab で変更しないこと、読取り専用の側の拒否、列貼り付けと末尾を超える行の追加、外部の文字列を列貼り付けにしないこと、列ルーラーのドラッグ、保存時の BOM と改行の保持を確認します。ルーラー以外の矩形はプログラムから指定し、Alt+ドラッグと Alt+Shift+矢印の操作は検証範囲外です。E2E runner の同名 selector は、この headless UI 検証を起動して assertions を照合します。
+
 ```powershell
 Invoke-DevDotnet $app --self-test $runRoot/verification/edit --edit-commands-only
+Invoke-DevDotnet $e2eDll --app $appDll --output $runRoot/e2e/edit-commands --edit-commands-only
 ```
 
 ## 本家WinMerge風の表示メニューの本文の設定
@@ -727,13 +740,15 @@ E2E harnessは未知option、値欠損、同じoptionの重複、複数selector�
 
 `--archive-sources-only` は実アプリのSource専用CLIへdescriptorを渡します。通常全体と `--archives-only` にも含みます。[固定入力](../Fixtures/Archives/Sources/README.md)を変更せず、ZIP内ZIP、raw TAR、未知名gzip／bzip2 TAR、内側wrapper、深度8／9、二層の異なるpasswordとplaintext空行を検証します。最終全entryのsize／SHA、empty file、directory／missing拒否、後続sibling／内側CRC破損、root同サイズ・同mtime差替え、共有復号量の正確なbyte境界、件数・名前・深度・作業量、descriptor／root／readonly／link出力保護を確認します。
 
+`--archive-source-repack`／`--archive-source-extract` は、内包ZIP・内側wrapper・深度8・raw TAR・二層passwordの入力をZIP／TAR／TAR.GZ／TAR.BZ2への再梱包と全件展開へ通し、gzip出力の格納名文字コード指定も確認します。誤り・不足・超過のpassword、破損・未対応・深度超過、各上限、古いroot SHA、複数entryの単一ファイル圧縮、不正なoptionを拒否し、root・descriptor・既存の展開先・読取り専用の出力を保持することも確認します。
+
 ```powershell
 $runRoot = Join-Path $workRoot ('verify-' + [guid]::NewGuid().ToString('N'))
 $env:RUNNER_TEMP = $runRoot
 Invoke-DevDotnet run --project tests/DiffBeacon.E2E/DiffBeacon.E2E.csproj -c Release --no-build -- --archive-sources-only --output $runRoot/e2e/sources
 ```
 
-280MiBのTARは各140MiBの二entryを含む固定圧縮入力でlistし、巨大raw fileを保存しません。Python標準libraryは全入力SHA・サイズ、全container CRC／内容、raw TAR SHA、取得した全entry bytesを独立照合し、run内の `archive-sources/independent-proof.json` と標準出力・エラー・終了コードを保持します。Windowsのlink作成特権がない場合はその操作をskipとして区別し、管理者／GitHub runnerで別途実行します。今後の検証用linkとtargetは小さい `<出力先>-source-links-<GUID>` siblingに分け、run内とsiblingの `retained-links.json` に絶対pathを保持します。過去runのlinkは移しません。Source CLIの実CancellationToken取消、GUI子タブ・workspace・包装・HTMLは、この限定実行の検証済み範囲へ含めません。限定実行は全体E2Eの代替にしません。
+280MiBのTARは各140MiBの二entryを含む固定圧縮入力でlistし、巨大raw fileを保存しません。Python標準libraryは全入力SHA・サイズ、全container CRC／内容、raw TAR SHA、取得した全entry bytes、再梱包・全件展開の出力の全entryを独立照合し、run内の `archive-sources/independent-proof.json` と標準出力・エラー・終了コードを保持します。Windowsのlink作成特権がない場合はその操作をskipとして区別し、管理者／GitHub runnerで別途実行します。今後の検証用linkとtargetは小さい `<出力先>-source-links-<GUID>` siblingに分け、run内とsiblingの `retained-links.json` に絶対pathを保持します。過去runのlinkは移しません。Source CLIの実CancellationToken取消、GUI子タブ・workspace・包装・HTMLは、この限定実行の検証済み範囲へ含めません。限定実行は全体E2Eの代替にしません。
 
 `--archive-project-only` はversion 2のtyped Source入力で二者／三者・混在・empty、内包ZIP／raw TAR、gzip rootのText 7比較と物理中央入力を持つ三者Binaryを作り、実アプリのproject-copy・report-project・包装・製品展開・再読込み・leafの外部patch適用を確認します。通常全体と `--archives-only` にも含みます。[独立検証](../Fixtures/ArchiveProjects/README.md)はPython標準libraryで全container／包装entryのCRC・bytes、root SHA・chain・leaf、本文・caption、3patch適用結果を照合します。schema・既定version・未知／重複DTOfield・readonly解除・root変更・missing／directory・入力／descriptor／既存出力保護も確認し、products／independent-proof／入力・標準出力・エラー・終了コード・assertionsを保持します。暗号化Sourceのworkspace包装／CLI reportへpasswordを渡す経路は未対応です。
 
@@ -741,7 +756,7 @@ Invoke-DevDotnet run --project tests/DiffBeacon.E2E/DiffBeacon.E2E.csproj -c Rel
 
 内包画像の故障条件と期待結果は次の通りです。既知の画像entryをAutoと明示Imageで開くと、全フレームを既存デコーダーで比較し、親アーカイブは不変、画像側は読取り専用になります。破損画像・誤パスワードでは子タブを追加せず、再試行または取消後も親一覧と原本SHAを保ちます。画像読込み中のStop、親の再読込みでの世代変更、親タブ終了では候補を破棄して古い子を採用しません。workspaceの往復ではroot SHA・entry chain・leafを保ち、復元後の明示的な再比較まで画像を読み込みません。証拠は画像の各フレーム全画素ハッシュ、workspace JSON、親root SHA、PNGと標準出力・エラー・終了コードへ残します。
 
-GUIは全体 `--self-test <出力先>` の `HeadlessArchiveSourceChecks` で実controlと子タブ追加を確認します。開発時には `--self-test <出力先> --archive-sources-only` で同じSource画面操作だけを限定実行できます。結果JSONのscopeを区別し、全体UI検証の代わりにはしません。内側一覧・Text／Binary/Image・readonlyと原本保存拒否・empty・二階層password・DTO複製・workspace明示復元・三者／混在・HTML・別名export、早期／完成後Stop・parent-close・refresh世代・tab-switch、同size／mtimeのSHA差替えを確認し、PNGと `archive-sources/source-gui-proof.json` を保持します。内包ImageはAuto／明示選択、GIF全フレームのBGRA hash、固定readonlyとworkspace再開を検証し、`image-child-proof.json` をPython標準libraryで画像期待値・元root ZIP・内側ZIPに照合します。1-frame静止PNGでreadonly解除を試しても保存が「読取り専用」で拒否され、入力rootが保持されることも確認します。採用済み内包画像の表示設定変更は注入したoptions fileへ保存し、同じleafに別paneからBinary作業版が保存されてもImage workspaceはその作業版を含まずrootから再読込みされることを確認します。4096bytesを超えるleafはprefixだけ保持して全CRCを検査します。通常／最小windowの一覧・previewの実viewportとscroll後の比較button、再比較のSource読込み、exportのread前／公開前Stopと既存出力SHA、取消後のpreview操作、全タブのroot・通常入力・filter・workspace出力保護も確認します。通常デスクトップとネイティブダイアログはこのheadless検証から推定しません。
+GUIは全体 `--self-test <出力先>` の `HeadlessArchiveSourceChecks` で実controlと子タブ追加を確認します。開発時には `--self-test <出力先> --archive-sources-only` で同じSource画面操作だけを限定実行できます。結果JSONのscopeを区別し、全体UI検証の代わりにはしません。内側一覧・Text／Binary/Image・readonlyと原本保存拒否・empty・二階層password・DTO複製・workspace明示復元・三者／混在・HTML・別名export、早期／完成後Stop・parent-close・refresh世代・tab-switch、同size／mtimeのSHA差替えを確認し、PNGと `archive-sources/source-gui-proof.json` を保持します。内包ImageはAuto／明示選択、GIF全フレームのBGRA hash、固定readonlyとworkspace再開を検証し、`image-child-proof.json` をPython標準libraryで画像期待値・元root ZIP・内側ZIPに照合します。1-frame静止PNGでreadonly解除を試しても保存が「読取り専用」で拒否され、入力rootが保持されることも確認します。採用済み内包画像の表示設定変更は注入したoptions fileへ保存し、同じleafに別paneからBinary作業版が保存されてもImage workspaceはその作業版を含まずrootから再読込みされることを確認します。4096bytesを超えるleafはprefixだけ保持して全CRCを検査します。通常／最小windowの一覧・previewの実viewportとscroll後の比較button、再比較のSource読込み、exportのread前／公開前Stopと既存出力SHA、取消後のpreview操作、全タブのroot・通常入力・filter・workspace出力保護も確認します。内側containerの再梱包・全件展開は、実ボタンで内側だけを書き出すこと、暗号化入力の出力が平文になること、不在側の無効化、出力保護、古い操作と実際の中止で出力を公開しないことを確認します。通常デスクトップとネイティブダイアログはこのheadless検証から推定しません。
 
 ### Binary Copy All
 

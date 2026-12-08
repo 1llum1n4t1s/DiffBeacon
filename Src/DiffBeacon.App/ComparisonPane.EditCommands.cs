@@ -72,35 +72,28 @@ public sealed partial class ComparisonPane
         if (!DiffEditCommandAvailable(out var side)) return;
         if (!PrepareTextSearch(side, out var view, out var real)) return;
         var lines = TextSearcher.Lines(real);
+        var rectangle = view.View.TextArea.Selection as AvaloniaEdit.Editing.RectangleSelection;
         var (start, end) = RealSelection(view, real, lines);
-        if (end <= start) return;
+        var rows = rectangle is null ? null : RectangleRows(view, real, lines, rectangle);
+        if (rows is null ? end <= start : !rows.Any(row => row.End > row.Start)) return;
         if (cut && !CanEditText(side, view, "切り取れません")) return;
         if (DiffClipboard() is not { } clipboard) { _status.Text = "クリップボードを利用できません。"; return; }
-        if (view.View.TextArea.Selection is AvaloniaEdit.Editing.RectangleSelection rectangle)
+        if (rows is not null)
         {
-            var boxed = rectangle.GetText().Replace(DiffEditorSide.GhostMark.ToString(), "").Replace(DiffEditorSide.GhostMarkAfterBreak.ToString(), "");
+            var boxed = JoinRectangleRows(real, lines, rows);
+            s_columnClip = (boxed, rows.Select(row => real[row.Start..row.End]).ToArray());
             await clipboard.WriteTextAsync(boxed);
             if (!cut || _disposed) return;
-            if ((TextEditor(side).Text ?? "") != real || view.View.TextArea.Selection is not AvaloniaEdit.Editing.RectangleSelection current)
+            if ((TextEditor(side).Text ?? "") != real || !view.View.TextArea.Selection.Equals(rectangle))
             { _status.Text = "本文または選択が変わったため切り取りませんでした。"; return; }
             if (!CanEditText(side, view, "切り取れません")) return;
-            var ranges = new List<(int Start, int End)>();
-            foreach (var segment in current.Segments)
-            {
-                var rangeStart = RealOffsetOfDisplay(view, real, lines, segment.StartOffset);
-                var rangeEnd = RealOffsetOfDisplay(view, real, lines, segment.EndOffset);
-                if (rangeEnd > rangeStart) ranges.Add((rangeStart, rangeEnd));
-            }
-            var merged = MergeColumnRanges(ranges);
-            if (merged.Count == 0) return;
-            var cutText = real;
-            for (var index = merged.Count - 1; index >= 0; index--)
-                cutText = string.Concat(cutText.AsSpan(0, merged[index].Start), cutText.AsSpan(merged[index].End));
+            var cutText = ApplyEdits(real, rows.Select(row => (row.Start, row.End, "")).ToList());
             ApplyReplacedText(side, cutText);
-            SelectRealRange(side, _diffViews[side], cutText, merged[0].Start, 0);
+            SelectRealRange(side, _diffViews[side], cutText, rows[0].Start, 0);
             return;
         }
         var selection = (view.View.SelectionStart, view.View.SelectionLength);
+        s_columnClip = null;
         await clipboard.WriteTextAsync(real[start..end]);
         if (!cut || _disposed) return;
         // クリップボードを待つ間に本文や選択が変わっていれば、古い操作として切り取らない（コピーは済んでいる）。
@@ -111,7 +104,7 @@ public sealed partial class ComparisonPane
         SelectRealRange(side, _diffViews[side], text, start, 0);
     }
 
-    /// <summary>本家の「貼り付け」: クリップボードの文字列で選択（無ければキャレットの位置）を置き換える。</summary>
+    /// <summary>本家の「貼り付け」: クリップボードの文字列で選択（無ければキャレットの位置）を置き換える。矩形は ComparisonPane.RectangleEdit.cs の方式。</summary>
     internal async Task PasteDiffTextAsync()
     {
         if (!DiffEditCommandAvailable(out var side)) return;
@@ -120,31 +113,38 @@ public sealed partial class ComparisonPane
         if (DiffClipboard() is not { } clipboard) { _status.Text = "クリップボードを利用できません。"; return; }
         var lines = TextSearcher.Lines(real);
         var (start, end) = RealSelection(view, real, lines);
+        var selected = view.View.TextArea.Selection;
         var selection = (view.View.SelectionStart, view.View.SelectionLength, view.View.CaretOffset);
         var pasted = await clipboard.ReadTextAsync();
         if (string.IsNullOrEmpty(pasted) || _disposed) return;
-        if ((TextEditor(side).Text ?? "") != real || (view.View.SelectionStart, view.View.SelectionLength, view.View.CaretOffset) != selection)
+        if ((TextEditor(side).Text ?? "") != real || (view.View.SelectionStart, view.View.SelectionLength, view.View.CaretOffset) != selection
+            || !view.View.TextArea.Selection.Equals(selected))
         { _status.Text = "本文または選択が変わったため貼り付けませんでした。"; return; }
         if (!CanEditText(side, _diffViews[side], "貼り付けできません")) return;
-        // 目印の文字は本物の本文に入れない（ゴースト行と取り違えないため）。改行は貼り付けた位置の行の改行にそろえる。
-        pasted = pasted.Replace(DiffEditorSide.GhostMark.ToString(), "").Replace(DiffEditorSide.GhostMarkAfterBreak.ToString(), "");
-        var inserted = NormalizeLineBreaks(pasted, LineEndingAt(real, lines, start));
-        var text = string.Concat(real.AsSpan(0, start), inserted, real.AsSpan(end));
-        ApplyReplacedText(side, text);
-        SelectRealRange(side, _diffViews[side], text, start + inserted.Length, 0);
-    }
-
-    /// <summary>矩形の各行の範囲を、重なりをまとめて先頭から並べる。</summary>
-    private static List<(int Start, int End)> MergeColumnRanges(List<(int Start, int End)> ranges)
-    {
-        ranges.Sort(static (left, right) => left.Start.CompareTo(right.Start));
-        var merged = new List<(int Start, int End)>();
-        foreach (var range in ranges)
+        var box = selected is AvaloniaEdit.Editing.RectangleSelection rectangle ? RectangleRows(view, real, lines, rectangle) : null;
+        if (box is { Count: 0 }) return;
+        string text;
+        int caret;
+        if (s_columnClip is { } clip && clip.Text == pasted)
         {
-            if (merged.Count == 0 || range.Start > merged[^1].End) merged.Add(range);
-            else merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, range.End));
+            if (PasteColumns(view, real, lines, box, (start, end), clip.Rows) is not { } columns)
+            { _status.Text = "折りたたんだ行があるため列貼り付けできません。"; return; }
+            (text, caret) = columns;
         }
-        return merged;
+        else
+        {
+            // 目印の文字は本物の本文に入れない（ゴースト行と取り違えないため）。改行は貼り付けた位置の行の改行にそろえる。
+            pasted = pasted.Replace(DiffEditorSide.GhostMark.ToString(), "").Replace(DiffEditorSide.GhostMarkAfterBreak.ToString(), "");
+            if (box is not null) (start, end) = (box[0].Start, box[0].End);
+            var inserted = new string(' ', box?[0].Padding ?? 0) + NormalizeLineBreaks(pasted, LineEndingAt(real, lines, start));
+            // 矩形は各行の列を消してから、左上へ貼る。
+            var edits = new List<(int Start, int End, string Insert)> { (start, end, inserted) };
+            if (box is not null) edits.AddRange(box.Skip(1).Select(row => (row.Start, row.End, "")));
+            text = ApplyEdits(real, edits);
+            caret = start + inserted.Length;
+        }
+        ApplyReplacedText(side, text);
+        SelectRealRange(side, _diffViews[side], text, caret, 0);
     }
 
     /// <summary>位置を含む行の改行。その行が改行で終わらなければ前の行の改行、それも無ければ本文で最も多い改行、本文に改行が無ければ実行環境の改行。</summary>
@@ -213,6 +213,7 @@ public sealed partial class ComparisonPane
             if (digits.Length < width) builder.Append(' ', width - digits.Length);
             builder.Append(digits).Append(": ").Append(content).Append(ending);
         }
+        s_columnClip = null;
         await clipboard.WriteTextAsync(builder.ToString());
     }
 
@@ -227,6 +228,7 @@ public sealed partial class ComparisonPane
         if (SelectedDiffOrdinalSide(ordinal) is not int side) { _status.Text = "その側は比較にありません。"; return; }
         if (CurrentCopyBlock() is not { } block) { _status.Text = "コピーする差異はありません。"; return; }
         if (DiffClipboard() is not { } clipboard) { _status.Text = "クリップボードを利用できません。"; return; }
+        s_columnClip = null;
         await clipboard.WriteTextAsync(SelectedDiffText(block, side));
     }
 

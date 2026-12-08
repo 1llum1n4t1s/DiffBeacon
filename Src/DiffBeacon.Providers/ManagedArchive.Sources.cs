@@ -34,8 +34,34 @@ public sealed partial class ManagedArchive
         return content.ToArray();
     }
 
+    /// <summary>指定された格納階層の全件を、非暗号化の別アーカイブへ再梱包する。</summary>
+    /// <remarks>全外側の検証とroot SHAの再照合が成功した後だけ出力を公開する。</remarks>
+    public void RepackSource(ArchiveSource source, string destinationPath,
+        IReadOnlyList<string?>? containerPasswords = null, CancellationToken cancellationToken = default,
+        ManagedArchiveWriteOptions? writeOptions = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var format = RequireOutputFormat(destinationPath);
+        var destination = ValidateLocalPath(destinationPath, false);
+        if (ArchivePaths.SameFile(source.RootPath, destination)) throw new IOException("元アーカイブと出力先には別のパスが必要です。");
+        RepackEntries(destination, format, cancellationToken, writeOptions,
+            consume => ResolveSource(source, containerPasswords, cancellationToken, null, consume));
+    }
+
+    /// <summary>指定された格納階層の全件を、未存在のディレクトリへ展開する。</summary>
+    /// <remarks>展開量の合計は <see cref="ManagedArchiveLimits.MaximumOutputBytes"/> 以下に制限する。</remarks>
+    public void ExtractAllSource(ArchiveSource source, string destinationDirectory,
+        IReadOnlyList<string?>? containerPasswords = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ExtractEntries(ValidateExtractionDestination(destinationDirectory), _limits.MaximumOutputBytes, cancellationToken,
+            consume => ResolveSource(source, containerPasswords, cancellationToken, null, consume));
+    }
+
+    // finalCaptureとfinalConsumeは同時に指定しない。どちらも最終段だけに適用する。
     private ManagedArchiveSourceManifest ResolveSource(ArchiveSource source,
-        IReadOnlyList<string?>? containerPasswords, CancellationToken token, OwnedEntryCapture? finalCapture)
+        IReadOnlyList<string?>? containerPasswords, CancellationToken token, OwnedEntryCapture? finalCapture,
+        Action<ManagedArchiveEntry, MemoryStream?>? finalConsume = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         token.ThrowIfCancellationRequested();
@@ -78,7 +104,7 @@ public sealed partial class ManagedArchive
                 inputAlreadyDecoded = true;
             }
             var manifest = ReadLogical(current, logicalName, passwords[^1], token, budget, inputAlreadyDecoded, finalCapture,
-                new(source.ContainerNameCodePages[^1], source.ContainerGZipPayloadKinds[^1], source.ContainerCompressionPayloadKinds[^1]));
+                new(source.ContainerNameCodePages[^1], source.ContainerGZipPayloadKinds[^1], source.ContainerCompressionPayloadKinds[^1]), finalConsume);
             if (!StringComparer.Ordinal.Equals(rootSha, InputHash(input, budget, token)))
                 throw new InvalidDataException("比較中にアーカイブ入力が変更されました。再比較してください。");
             // 開いたhandleの内容と現在の物理pathを別々に検査し、path差替えも拒否する。
@@ -100,14 +126,18 @@ public sealed partial class ManagedArchive
     }
 
     private ManagedArchiveManifest ReadLogical(Stream input, string name, string? password, CancellationToken token,
-        ArchiveReadBudget budget, bool inputAlreadyDecoded, OwnedEntryCapture? capture, ManagedArchiveReadOptions readOptions)
+        ArchiveReadBudget budget, bool inputAlreadyDecoded, OwnedEntryCapture? capture, ManagedArchiveReadOptions readOptions,
+        Action<ManagedArchiveEntry, MemoryStream?>? consume = null)
     {
         input.Position = 0;
+        // 全件の消費では全fileを一つずつ保持する。裸圧縮の既定（プレビュー上限）ではなく各内容の上限を使う。
+        Func<ManagedArchiveEntry, bool>? filter = consume is null ? null : static entry => !entry.IsDirectory;
+        var captureLimit = consume is null ? capture?.MaximumBytes : checked((int)_limits.MaximumEntryBytes);
         if (readOptions.GZipPayloadKind != GZipPayloadKind.Auto)
         {
             using var gzipWork = new WorkReadStream(input, budget, token);
             if (!IsGZip(gzipWork)) throw new InvalidDataException("gzip本文の形式はgzip入力にだけ指定できます。");
-            return ReadGZip(gzipWork, name, readOptions, token, null, null, capture?.MaximumBytes,
+            return ReadGZip(gzipWork, name, readOptions, token, filter, consume, captureLimit,
                 capture?.PrefixOnly == true, budget, capture);
         }
         if (readOptions.CompressionPayloadKind != CompressionPayloadKind.Auto)
@@ -116,13 +146,13 @@ public sealed partial class ManagedArchive
             if (DetectSingleCompression(compressionWork) is not { } compression)
                 throw new InvalidDataException("BZip2/Z本文の形式はBZip2/Z入力にだけ指定できます。");
             return ReadCompression(compressionWork, name, compression, readOptions.CompressionPayloadKind, token,
-                null, null, capture?.MaximumBytes, capture?.PrefixOnly == true, budget, capture);
+                filter, consume, captureLimit, capture?.PrefixOnly == true, budget, capture);
         }
         if (TryGetWrapperChain(name, out var terminalLength, out var terminalType, out var depth))
             return ReadWrapped(input, name, terminalLength, terminalType, depth, password, token,
-                null, null, capture?.MaximumBytes, capture?.PrefixOnly == true, budget, capture);
+                filter, consume, captureLimit, capture?.PrefixOnly == true, budget, capture);
         using var work = new WorkReadStream(input, budget, token);
-        return ReadCore(work, name, password, token, null, null, capture?.MaximumBytes, capture?.PrefixOnly == true,
+        return ReadCore(work, name, password, token, filter, consume, captureLimit, capture?.PrefixOnly == true,
             budget, ownedCapture: capture, inputAlreadyDecoded: inputAlreadyDecoded, readOptions: readOptions);
     }
 

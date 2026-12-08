@@ -56,7 +56,7 @@ internal static partial class HeadlessBareGZipChecks
             check("gzip writer root panel retains confirmed input and display", Hash(File.ReadAllBytes(rootPath)) == rootSha
                 && ReferenceEquals(rootPanel.Rows, rootRows) && rootPanel.PreviewText == rootPreview
                 && ReferenceEquals(rootPanel.ConfirmedLeft, rootLeft) && ReferenceEquals(rootPanel.ConfirmedRight, rootRight),
-                "root RepackToAsync read932/write65001; nested repack remains unsupported");
+                "root RepackToAsync read932/write65001");
             check("gzip writer modal parent display preserved", Preserved(), "confirmed rows/preview/project/paths/active tab/session list unchanged");
             screenshot("gzip-write-parent-after.png");
             using (var file = File.Create(Path.Combine(work, "ui-proof.json")))

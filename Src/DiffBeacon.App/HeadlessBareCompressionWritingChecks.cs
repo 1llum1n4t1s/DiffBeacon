@@ -159,10 +159,18 @@ internal static class HeadlessBareCompressionWritingChecks
                 RightArchiveInput = new() { RootPath = outer, RootSha256 = outerSha, EntryChain = ["inner.zip"] } });
             pump(pane.ComparePathsAsync()); Jobs();
             var child = pane.GetVisualDescendants().OfType<ArchivePanel>().Single();
-            Verify("nested-button-disabled", !Button(child, "左を再梱包").IsEnabled && !Button(child, "右を再梱包").IsEnabled,
-                "actual nested root buttons disabled", outer, "", "");
-            var nestedTarget = Path.Combine(folder, "nested.Z"); File.WriteAllBytes(nestedTarget, "keep nested"u8.ToArray());
-            Rejection("nested-api-refusal", nestedTarget, () => pump(child.RepackToAsync(false, nestedTarget)));
+            Verify("nested-button-enabled", Button(child, "左を再梱包").IsEnabled && Button(child, "右を再梱包").IsEnabled,
+                "actual nested repack buttons enabled", outer, "", "");
+            var nestedTarget = Path.Combine(folder, "nested.zip"); File.WriteAllBytes(nestedTarget, "replace nested"u8.ToArray());
+            pump(child.RepackToAsync(false, nestedTarget));
+            byte[][] Contents(string path)
+            {
+                using var archive = System.IO.Compression.ZipFile.OpenRead(path);
+                return archive.Entries.Select(entry => { using var input = entry.Open(); using var buffer = new MemoryStream(); input.CopyTo(buffer); return buffer.ToArray(); }).ToArray();
+            }
+            var nestedContents = Contents(nestedTarget); var rootEntry = child.Rows.Single();
+            Verify("nested-api-repack", nestedContents.Length == 1 && Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(nestedContents[0])) == rootEntry.Left!.Sha256
+                && Hash(outer) == outerSha, "inner container entry repacked; outer retained", outer, nestedTarget, "");
             LifetimeChecks();
             ProviderChecks();
             Verify("all-originals-retained", Hash(source) == sourceSha && Hash(root) == rootSha, "original SHA after all writer routes", source, "", expected);

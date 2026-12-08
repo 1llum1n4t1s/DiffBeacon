@@ -11,13 +11,28 @@ public sealed partial class MainWindow
 {
     private CancellationTokenSource? _packagingOperation;
     private bool _packaging;
+    private string? _temporaryPackageDirectory;
+    private bool _temporaryPackagesClosed;
+
+    /// <summary>このウィンドウの一時ZIPの置き場所。一度も作っていなければnull。</summary>
+    internal string? TemporaryPackageDirectory => _temporaryPackageDirectory;
 
     private Button PackagingButton()
     {
         var button = new Button { Content = "比較を包装…", Margin = new Thickness(8, 0), Name = "package-comparisons" };
         button.Click += async (_, _) => await ShowPackagingDialogAsync();
-        Closed += (_, _) => { _packagingOperation?.Cancel(); };
+        Closed += (_, _) => { _temporaryPackagesClosed = true; _packagingOperation?.Cancel(); DeleteTemporaryPackages(); };
         return button;
+    }
+
+    // 異常終了で残った分は起動時にも清掃しない。このウィンドウが作ったフォルダーだけを消す。
+    private void DeleteTemporaryPackages()
+    {
+        if (_temporaryPackageDirectory is not { } directory) return;
+        try { Directory.Delete(directory, recursive: true); }
+        catch (DirectoryNotFoundException) { }
+        // 他processが開いている間は消せない。包装中なら、その完了時にもう一度試す。
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
     public Window CreatePackagingDialog()
@@ -37,18 +52,29 @@ public sealed partial class MainWindow
         var status = new TextBlock { Name = "package-status", TextWrapping = Avalonia.Media.TextWrapping.Wrap }; content.Children.Add(status);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         var save = new Button { Content = "包装して保存", Name = "package-save" }; var cancel = new Button { Content = UiText.Phrase("Close") };
-        actions.Children.Add(save); actions.Children.Add(cancel); content.Children.Add(actions);
+        var temporary = new Button { Content = "一時ZIPを作成してクリップボードへコピー", Name = "package-temp-clipboard" };
+        ToolTip.SetTip(temporary, "作成した一時ZIPは、このウィンドウを閉じると削除します。");
+        actions.Children.Add(temporary); actions.Children.Add(save); actions.Children.Add(cancel); content.Children.Add(actions);
         var dialog = new Window { Title = UiText.Phrase("Archive Generator"), Width = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content };
         save.Click += async (_, _) =>
         {
             if (_packaging) return;
             var path = await PickPackagingPathAsync();
             if (path is null) return;
-            save.IsEnabled = false; cancel.Content = UiText.Phrase("&Abort"); status.Text = "比較文書を包装しています…";
-            try { var task = PackageFromDialogAsync(dialog, path); PackageTaskObserved?.Invoke(task); await task; status.Text = $"保存しました: {path}"; }
-            catch (Exception ex) { status.Text = ex is OperationCanceledException ? "包装を中止しました。" : ex.Message; }
-            finally { save.IsEnabled = true; cancel.Content = UiText.Phrase("Close"); }
+            await RunAsync(async () => { await PackageFromDialogAsync(dialog, path); return $"保存しました: {path}"; });
         };
+        temporary.Click += async (_, _) =>
+        {
+            if (_packaging) return;
+            await RunAsync(async () => $"一時ZIPをクリップボードへコピーしました（ウィンドウを閉じると削除します）: {await PackageToTemporaryClipboardAsync(dialog)}");
+        };
+        async Task RunAsync(Func<Task<string>> package)
+        {
+            save.IsEnabled = temporary.IsEnabled = false; cancel.Content = UiText.Phrase("&Abort"); status.Text = "比較文書を包装しています…";
+            try { var task = package(); PackageTaskObserved?.Invoke(task); status.Text = await task; }
+            catch (Exception ex) { status.Text = ex is OperationCanceledException ? "包装を中止しました。" : ex.Message; }
+            finally { save.IsEnabled = temporary.IsEnabled = true; cancel.Content = UiText.Phrase("Close"); }
+        }
         cancel.Click += (_, _) => { if (_packaging) CancelPackaging(); else dialog.Close(); };
         dialog.Closing += (_, e) => { if (_packaging) { e.Cancel = true; CancelPackaging(); } };
         return dialog;
@@ -56,12 +82,38 @@ public sealed partial class MainWindow
 
     public async Task PackageFromDialogAsync(Window dialog, string output, CancellationToken token = default)
     {
+        var (selected, options, copy) = ReadPackagingDialog(dialog);
+        await PackageWorkspaceAsync(output, selected, options, token);
+        if (copy) await CopyPackageToClipboardAsync(output);
+    }
+
+    /// <summary>一時ZIPへ包装してファイルとしてクリップボードへ置く。ZIPはウィンドウを閉じるまで残す。</summary>
+    internal async Task<string> PackageToTemporaryClipboardAsync(Window dialog, CancellationToken token = default)
+    {
+        var (selected, options, _) = ReadPackagingDialog(dialog);
+        ObjectDisposedException.ThrowIf(_temporaryPackagesClosed, this);
+        _temporaryPackageDirectory ??= Path.Join(Path.GetTempPath(), "DiffBeacon-package-" + Guid.NewGuid().ToString("N"));
+        // 外部で消されても使い続けられるよう毎回作る。既にあれば何もしない。
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(_temporaryPackageDirectory);
+        else Directory.CreateDirectory(_temporaryPackageDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var path = Path.Join(_temporaryPackageDirectory, $"DiffBeacon-comparison-{DateTime.Now:yyyyMMdd-HHmmss-fff}.zip");
+        try
+        {
+            await PackageWorkspaceAsync(path, selected, options, token);
+            if (_temporaryPackagesClosed) throw new OperationCanceledException("ウィンドウを閉じたため包装を破棄しました。");
+            await CopyPackageToClipboardAsync(path);
+            return path;
+        }
+        finally { if (_temporaryPackagesClosed) DeleteTemporaryPackages(); }
+    }
+
+    private (int[] Selected, ComparisonPackageOptions Options, bool CopyToClipboard) ReadPackagingDialog(Window dialog)
+    {
         var controls = dialog.GetVisualDescendants().OfType<CheckBox>().ToArray();
         bool Checked(string name) => controls.Single(control => control.Name == "package-" + name).IsChecked == true;
         var selected = controls.Where(control => control.Name?.StartsWith("package-entry-", StringComparison.Ordinal) == true && control.IsChecked == true)
             .Select(control => Array.IndexOf(SessionPanes.ToArray(), (ComparisonPane)control.Tag!)).ToArray();
-        await PackageWorkspaceAsync(output, selected, new(Checked("documents"), Checked("report"), Checked("patch"), Checked("project")), token);
-        if (Checked("clipboard")) await CopyPackageToClipboardAsync(output);
+        return (selected, new(Checked("documents"), Checked("report"), Checked("patch"), Checked("project")), Checked("clipboard"));
     }
 
     public async Task PackageWorkspaceAsync(string output, IReadOnlyList<int>? selectedIndices = null,

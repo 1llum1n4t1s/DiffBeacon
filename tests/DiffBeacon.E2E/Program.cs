@@ -19,7 +19,7 @@ var selectors = new HashSet<string>(StringComparer.Ordinal)
     "--image-lines-only", "--image-offsets-only", "--image-transforms-only", "--image-project-only",
     "--tiff-only", "--apng-only", "--image-copy-only", "--image-highlight-only", "--image-regions-only",
     "--image-reports-only", "--image-only", "--gnu-table-only", "--gnu-text-only", "--gnu-line-only",
-    "--line-alignment-only", "--word-diff-only", "--table-raw-search-only", "--table-column-ignore-only", "--table-column-range-only", "--line-transform-only", "--line-transform-logging-only", "--line-transform-timestamp-only", "--line-transform-date-functions-only", "--line-transform-calendar-functions-only", "--line-transform-clock-functions-only", "--line-transform-casing-only", "--line-transform-unicode-normalization-only", "--line-transform-character-mapping-only", "--line-transform-content-only", "--line-transform-regex-only", "--line-transform-matches-operator-only", "--line-transform-recontains-only", "--line-transform-like-only", "--line-transform-match-only", "--line-transform-match-metrics-only", "--line-transform-matchinside-only", "--line-transform-replace-lists-only", "--reports-only", "--packaging-only", "--projects-only",
+    "--line-alignment-only", "--word-diff-only", "--table-raw-search-only", "--table-rectangle-only", "--edit-commands-only", "--table-column-ignore-only","--table-column-range-only", "--line-transform-only", "--line-transform-logging-only", "--line-transform-timestamp-only", "--line-transform-date-functions-only", "--line-transform-calendar-functions-only", "--line-transform-clock-functions-only", "--line-transform-casing-only", "--line-transform-unicode-normalization-only", "--line-transform-character-mapping-only", "--line-transform-content-only", "--line-transform-regex-only", "--line-transform-matches-operator-only", "--line-transform-recontains-only", "--line-transform-like-only", "--line-transform-match-only", "--line-transform-match-metrics-only", "--line-transform-matchinside-only", "--line-transform-replace-lists-only", "--reports-only", "--packaging-only", "--projects-only",
     "--archives-only", "--archive-limits-only", "--legacy-comments-only", "--text-advanced-only", "--provider-boundaries-only", "--external-provider-only"
 };
 var seenOptions = new HashSet<string>(StringComparer.Ordinal);
@@ -2072,6 +2072,26 @@ try
             var checks = root.GetProperty("assertions").EnumerateArray().ToArray();
             var failed = checks.Where(item => !item.GetProperty("passed").GetBoolean()).Select(item => item.GetProperty("name").GetString()).ToArray();
             Check("table raw search UI assertions", checks.Length > 0 && failed.Length == 0,
+                $"count={checks.Length}; failed={string.Join(", ", failed)}");
+        }
+    }
+    else if (args.Contains("--table-rectangle-only", StringComparer.Ordinal) || args.Contains("--edit-commands-only", StringComparer.Ordinal))
+    {
+        var selector = args.Contains("--table-rectangle-only", StringComparer.Ordinal) ? "--table-rectangle-only" : "--edit-commands-only";
+        var name = selector[2..^5];
+        var uiOutput = Path.Combine(output, name + "-ui");
+        await Run(name + "-ui", 0, false, "--self-test", uiOutput, selector);
+        var reportPath = Path.Combine(uiOutput, "ui-report.json");
+        Check(name + " UI report exists", File.Exists(reportPath), reportPath);
+        if (File.Exists(reportPath))
+        {
+            using var report = JsonDocument.Parse(await File.ReadAllTextAsync(reportPath));
+            var root = report.RootElement;
+            var scope = root.TryGetProperty("scope", out var scopeValue) ? scopeValue.GetString() : null;
+            Check(name + " UI scope", scope == selector[2..], $"scope={scope}");
+            var checks = root.GetProperty("assertions").EnumerateArray().ToArray();
+            var failed = checks.Where(item => !item.GetProperty("passed").GetBoolean()).Select(item => item.GetProperty("name").GetString()).ToArray();
+            Check(name + " UI assertions", checks.Length > 0 && failed.Length == 0,
                 $"count={checks.Length}; failed={string.Join(", ", failed)}");
         }
     }

@@ -110,9 +110,9 @@ public sealed class ArchivePanel : UserControl, IDisposable
         OpenEntryButton.Click += async (_, _) => await GuardAsync(OpenSelectedAsync);
         EntryList.DoubleTapped += async (_, _) => await GuardAsync(OpenSelectedAsync);
         Button("左エントリを書き出す", () => ExportAsync(false)); Button("右エントリを書き出す", () => ExportAsync(true));
-        Button("左を再梱包", () => RepackAsync(false), left.EntryChain.Count == 0 && _leftMissing is null); Button("右を再梱包", () => RepackAsync(true), right.EntryChain.Count == 0 && _rightMissing is null);
+        Button("左を再梱包", () => RepackAsync(false), _leftMissing is null); Button("右を再梱包", () => RepackAsync(true), _rightMissing is null);
         actions.Children.Add(ExtractionName);
-        Button("左をすべて展開", () => ExtractAsync(false), left.EntryChain.Count == 0 && _leftMissing is null); Button("右をすべて展開", () => ExtractAsync(true), right.EntryChain.Count == 0 && _rightMissing is null);
+        Button("左をすべて展開", () => ExtractAsync(false), _leftMissing is null); Button("右をすべて展開", () => ExtractAsync(true), _rightMissing is null);
         EntryList.ItemTemplate = new FuncDataTemplate<ArchiveEntryDifference>((row, _) => new TextBlock
         {
             Text = row is null ? "" : $"{Label(row.Status),-7} {row.Path}   左 {row.Left?.Size.ToString("N0") ?? "—"} / 右 {row.Right?.Size.ToString("N0") ?? "—"}",
@@ -278,8 +278,10 @@ public sealed class ArchivePanel : UserControl, IDisposable
     public Task RepackToAsync(bool rightSide, string output, CancellationToken token = default, ManagedArchiveWriteOptions? writeOptions = null)
     {
         EnsurePresentSide(rightSide);
-        if ((rightSide ? _requestedRight : _requestedLeft).EntryChain.Count != 0) throw new InvalidOperationException("内側アーカイブの再梱包は未対応です。");
         EnsureNewOutput(output);
+        if ((rightSide ? _requestedRight : _requestedLeft).EntryChain.Count != 0)
+            return RunSourceWriteAsync(rightSide, (source, passwords, cancellation) =>
+                new ManagedArchive().RepackSource(source, output, passwords, cancellation, writeOptions), token);
         var input = rightSide ? _rightPath : _leftPath; var password = Password(rightSide);
         var confirmed = rightSide ? _confirmedRight : _confirmedLeft;
         var codePage = confirmed.ContainerNameCodePages[0]; var payloadKind = confirmed.ContainerGZipPayloadKinds[0]; var compressionPayloadKind = confirmed.ContainerCompressionPayloadKinds[0];
@@ -288,13 +290,24 @@ public sealed class ArchivePanel : UserControl, IDisposable
     public Task ExtractToAsync(bool rightSide, string directory, CancellationToken token = default)
     {
         EnsurePresentSide(rightSide);
-        if ((rightSide ? _requestedRight : _requestedLeft).EntryChain.Count != 0) throw new InvalidOperationException("内側アーカイブの全件展開は未対応です。");
         _guardOutput?.Invoke(directory);
+        if ((rightSide ? _requestedRight : _requestedLeft).EntryChain.Count != 0)
+            return RunSourceWriteAsync(rightSide, (source, passwords, cancellation) =>
+                new ManagedArchive().ExtractAllSource(source, directory, passwords, cancellation), token);
         var input = rightSide ? _rightPath : _leftPath; var password = Password(rightSide);
         var confirmed = rightSide ? _confirmedRight : _confirmedLeft;
         var codePage = confirmed.ContainerNameCodePages[0]; var payloadKind = confirmed.ContainerGZipPayloadKinds[0]; var compressionPayloadKind = confirmed.ContainerCompressionPayloadKinds[0];
         return RunWriteAsync(cancellation => Task.Run(() => new ManagedArchive(readOptions: new(codePage, payloadKind, compressionPayloadKind)).ExtractAll(input, directory, password, cancellation), cancellation), token);
     }
+    // 内側containerは確定済みsource（root SHA付き）と段ごとのパスワードで読み直す。
+    private Task RunSourceWriteAsync(bool rightSide, Action<ArchiveSource, string?[], CancellationToken> write, CancellationToken token)
+        => RunWriteAsync(async cancellation =>
+        {
+            var source = rightSide ? _confirmedRight : _confirmedLeft;
+            var passwords = Passwords(rightSide);
+            try { await Task.Run(() => write(source, passwords, cancellation), cancellation); }
+            finally { Array.Clear(passwords); }
+        }, token);
     private async Task RunWriteAsync(Func<CancellationToken, Task> action, CancellationToken callerToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -336,6 +349,7 @@ public sealed class ArchivePanel : UserControl, IDisposable
         if (string.IsNullOrEmpty(name) || name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0 || Path.IsPathRooted(name))
             throw new ArgumentException("展開フォルダー名には一つの名前を指定してください。");
         var top = TopLevel.GetTopLevel(this); if (top is null) return;
+        var confirmed = rightSide ? _confirmedRight : _confirmedLeft;
         string? parent;
         if (ExtractionParentPathPicker is { } picker) parent = await picker();
         else
@@ -344,6 +358,8 @@ public sealed class ArchivePanel : UserControl, IDisposable
             parent = parents.Count > 0 ? parents[0].TryGetLocalPath() : null;
         }
         if (parent is null) return;
+        if (confirmed.EntryChain.Count != 0 && (_disposed || !ReferenceEquals(confirmed, rightSide ? _confirmedRight : _confirmedLeft)))
+            throw new OperationCanceledException("展開先の選択中に確定済み入力が変わりました。");
         var output = Path.Combine(parent, name);
         await ExtractToAsync(rightSide, output, _lifetime.Token); _status.Text = $"すべてのエントリを展開しました: {output}";
     }
