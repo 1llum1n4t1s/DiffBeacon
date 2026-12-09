@@ -47,7 +47,7 @@ internal static class CrystalTheme
     internal static Expander Section(string header, Control content)
     {
         content.Margin = new Thickness(0, Gap, 0, 0);
-        return new Expander
+        var section = new Expander
         {
             Header = header,
             IsExpanded = false,
@@ -61,6 +61,11 @@ internal static class CrystalTheme
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(4),
         };
+        // Fluent の Expander は見出しの面を自分のリソースで塗るため、ダークでも同じ面になるようここで指定する。
+        foreach (var key in new[] { "ExpanderHeaderBackground", "ExpanderHeaderBackgroundPointerOver", "ExpanderHeaderBackgroundPressed" })
+            section.Resources[key] = SectionFace;
+        section.Resources["ExpanderHeaderBorderBrush"] = SectionEdge;
+        return section;
     }
 
     private static LinearGradientBrush Vertical(Color top, Color bottom, Color darkTop, Color darkBottom)
