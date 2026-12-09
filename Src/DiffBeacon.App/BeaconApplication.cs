@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Primitives;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -13,6 +14,9 @@ public sealed class BeaconApplication : Application
         RequestedThemeVariant = ThemeVariant.Light; // 本家WinMergeと同じ明るい配色を既定にする。暗い配色は「表示」メニューで切り替える。
         Styles.Add(new FluentTheme());
         Styles.Add(AvaloniaEditTheme());
+        // ウィンドウ（ダイアログを含む）の地色。指定が無いとダークで真っ黒になるため、明るい配色の白と同じ役割の面色を使う。
+        Styles.Add(new Style(selector => selector.OfType<Window>())
+        { Setters = { new Setter(TemplatedControl.BackgroundProperty, WinMergeColors.Surface) } });
     }
 
     /// <summary>
