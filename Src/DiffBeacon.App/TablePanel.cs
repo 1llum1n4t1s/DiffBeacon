@@ -93,7 +93,7 @@ public sealed partial class TablePanel : DockPanel
         top.Children.Add(headings);
         var editing = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         foreach (var control in new Control[] { _side, new TextBlock { Text = "元行" }, _row, new TextBlock { Text = "列" }, _column, CellEditor, _useFirstRowAsHeaders })
-        { control.Margin = new Thickness(4); editing.Children.Add(control); }
+        { control.Margin = new Thickness(4); if (!ReferenceEquals(control, CellEditor)) control.VerticalAlignment = VerticalAlignment.Center; editing.Children.Add(control); }
         Button(editing, "セルを選択", () => { SelectSourceCell(); return Task.CompletedTask; });
         Button(editing, "セルを変更", CommitCellAsync);
         Button(editing, "セル編集を戻す", UndoAsync);

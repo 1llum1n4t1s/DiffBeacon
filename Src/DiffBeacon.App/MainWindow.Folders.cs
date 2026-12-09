@@ -149,12 +149,8 @@ public sealed partial class ComparisonPane
         _directoryList.ContextMenu = menu;
         _folderDirection.SelectionChanged += (_, _) => InvalidateFolderCopy(false);
         InitializeFolderTree(actions);
-        // 操作ボタンは役割ごとに並び、ボタン自体は小さく揃える（文字と高さが画面ごとに違わないよう共通の大きさにする）。
-        foreach (var child in actions.Children.OfType<Control>())
-        {
-            child.Margin = new Thickness(CrystalTheme.Gap / 2);
-            if (child is Button button) { button.Padding = new Thickness(10, 3); button.MinHeight = 28; button.FontSize = 12; }
-        }
+        // 操作部品の大きさはアプリ全体の共通指定（BeaconApplication）に任せ、ここでは間隔だけをそろえる。
+        foreach (var child in actions.Children.OfType<Control>()) child.Margin = new Thickness(CrystalTheme.Gap / 2);
         _folderActionBar = new ScrollViewer { Content = actions, MaxHeight = 72,
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };

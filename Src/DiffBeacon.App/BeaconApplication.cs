@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
@@ -14,9 +15,20 @@ public sealed class BeaconApplication : Application
         RequestedThemeVariant = ThemeVariant.Light; // 本家WinMergeと同じ明るい配色を既定にする。暗い配色は「表示」メニューで切り替える。
         Styles.Add(new FluentTheme());
         Styles.Add(AvaloniaEditTheme());
-        // ウィンドウ（ダイアログを含む）の地色。指定が無いとダークで真っ黒になるため、明るい配色の白と同じ役割の面色を使う。
+        // 操作部品の標準の大きさ。Fluent の既定（高さ約32px・文字14）は、操作の多い比較画面では大きすぎるため、
+        // 全画面で同じ小さめの大きさ（高さ約26px・文字12）にそろえる。個別に大きさを指定した部品（ツールバーの絵ボタン等）は、その指定が優先される。
+        Styles.Add(new Style(selector => selector.OfType<Button>())
+        { Setters = { new Setter(TemplatedControl.FontSizeProperty, 12.0), new Setter(TemplatedControl.PaddingProperty, new Thickness(10, 4)) } });
+        Styles.Add(new Style(selector => selector.OfType<ComboBox>())
+        { Setters = { new Setter(TemplatedControl.FontSizeProperty, 12.0), new Setter(TemplatedControl.PaddingProperty, new Thickness(8, 3)), new Setter(Layoutable.MinHeightProperty, 26.0) } });
+        Styles.Add(new Style(selector => selector.OfType<TextBox>())
+        { Setters = { new Setter(TemplatedControl.FontSizeProperty, 12.0), new Setter(TemplatedControl.PaddingProperty, new Thickness(8, 3)), new Setter(Layoutable.MinHeightProperty, 26.0) } });
+        Styles.Add(new Style(selector => selector.OfType<NumericUpDown>())
+        { Setters = { new Setter(TemplatedControl.FontSizeProperty, 12.0), new Setter(Layoutable.MinHeightProperty, 26.0) } });
+        // ウィンドウ（ダイアログを含む）の地色と、既定の文字の大きさ。地色は指定が無いとダークで真っ黒になるため、明るい配色の白と同じ役割の面色を使う。
+        // 文字は部品（ボタン・入力欄）と同じ12にそろえ、ラベルだけが大きく見えないようにする。
         Styles.Add(new Style(selector => selector.OfType<Window>())
-        { Setters = { new Setter(TemplatedControl.BackgroundProperty, WinMergeColors.Surface) } });
+        { Setters = { new Setter(TemplatedControl.BackgroundProperty, WinMergeColors.Surface), new Setter(TemplatedControl.FontSizeProperty, 12.0) } });
     }
 
     /// <summary>
