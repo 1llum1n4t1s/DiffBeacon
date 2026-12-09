@@ -21,8 +21,12 @@ public sealed class BeaconApplication : Application
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "AvaloniaEdit は TrimmerRootAssembly で丸ごと保持しているため、コンパイル済みテーマの読込みに必要な型は削除されない。")]
     private static Avalonia.Styling.IStyle AvaloniaEditTheme()
-        => new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://DiffBeacon/"))
+    {
+        // 発行前の dotnet build 出力は動的コードが無効で、未読込みのアセンブリは URI から解決できないため、先に読み込む。
+        _ = typeof(AvaloniaEdit.TextEditor).Assembly;
+        return new Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://DiffBeacon/"))
         { Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml") };
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
