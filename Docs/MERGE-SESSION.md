@@ -16,4 +16,4 @@ IME未確定入力がある間は比較の切替・保存・採用を拒否す�
 
 CLIの `--merge`／`--merge-select` は同じ `FourPaneMaterialization` と `ResultEditSession` を使い、未解決だけを採用する。`FourPaneCliSerialization` がLEFT→BASE→RIGHTの従来marker、合意した枝の全文・原文改行を保存し、祖先の文字コード・BOM・属性と終了コードを保持する。実DLLの17ケースでmarker全文・空本文・末尾改行なし・BOM・全採用元・独立変更・LF保持と不正指定時の既存出力保持を確認した。HTML／包装は入力比較を保持し、GUI結果へ読み替えない。
 
-回帰は既存実アプリの `HeadlessSelfTest`、独立Text、内包作業レビューと全体E2Eで確認する。source-linked部品、通常DLL、同OS Native AOT、4RID CI、通常デスクトップを別の検証資格として記録する。現在の全体検証状況は [移行一覧](MIGRATION.md) を参照する。
+回帰は xUnit のテストと発行物の起動検査で確認する（旧 `HeadlessSelfTest`・全体E2Eは削除済み）。source-linked部品、通常DLL、同OS Native AOT、4RID CI、通常デスクトップを別の検証資格として記録する。現在の全体検証状況は [移行一覧](MIGRATION.md) を参照する。

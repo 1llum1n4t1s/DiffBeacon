@@ -1,0 +1,9 @@
+# 画像の重ね合わせと時間更新
+
+重ね合わせは`ImageOverlayRenderer`へ集約し、raw→表示変換／位置／整列→重ね合わせ→領域強調→ワイプの順に描画する。None／XOR／Alpha／ANIMは原本のmode値0～3を使う。XORはRGBを変え元alphaを保持し、Alphaは全BGRAを混合する。ANIMは二者で2回、三者で4回の時計読取りを各blendへ割り当て、条件付きの差分点滅はさらに1回読む。三者中央の二段混合では各段のbyte切捨てを保つ。原画・差分分類・履歴・保存点は変えない。frame変更時は`ImagePanel.FrameDisplay`で比較結果・session・表示設定・sample・Bitmapを同じ候補として採用する。世代／revision／取消を検査し、取消・失敗・古い候補は以前の確定表示を保持する。時間更新は同時候補を一つに集約し、非表示／画素差／detach／disposeで停止する。
+
+重ね合わせのmode・点滅・周期・Alpha既定は共通optionsに保存する。`ImageViewSettings.OverlayOpacity`は公開JSON名とdouble精度を維持し、内部の明示／継承状態で比較ごとの値と全体既定を区別する。recordのequality／hashは数値だけを比較し、`with`は明示状態を保持する。旧`View="Overlay"`は通常の並列表現として読み込み、保存された不透明度から全体modeを変更しない。CLIは`ImageDisplayOptions`で3入口の明示引数を検証し、AppDataを読まず、明示Alpha→projectのAlpha→0.3の順に使う。無指定はNone・点滅無効で既存の比較結果と出力を維持する。
+
+レポート内部APIは`ImageReportDisplayCapture`で同じ採用済みframe tuple・owned表示画素・比較・settings・sampleとSnapshot所有圧縮bytesのSHAを捕捉し、UI／store／timer／Bitmapを参照しない。選択組HTMLは捕捉画素を使い時計を読まない。包装は全画像entryのcaptureとstaging各側のSHA／設定／tupleを照合し、同size／mtimeの原本差替えも拒否する。正常PNG保存後は新Snapshot identityと保存した側のpath／保存点を使う。原本stage・再復号・出力保護・未保存編集の拒否を維持し、guide・矩形・浮動貼付をHTMLへ含めず、原画PNGを変更しない。通常GUIのreleaseはワイプを解除するため、その後の保存入口は解除後の確定表示を捕捉する。一時表示状態はprojectJSONへ書かない。
+
+全ページHTMLはreport-localの直前tupleを継承し、最初の同tupleだけcaptureを再利用する。異なるtupleを経て元へ戻る場合は新しく描画し、短い入力は末ページを反復する。ワイプ境界と選択差分は直前ページで縮めた値を後続ページへ引き継ぐ。GUIのページを動かさないため、原本GUIのページ復元に伴うRefreshは行わない。全canvas複製・blend・強調・ワイプの作業量を既存の共有256M描画予算へ加算し、非整列は寸法metadata、整列は私有準備データで全ページ累積量を時計読取りとHTML構築前に検査する。準備データは比較済みraw／整列を保持し、表示画素をspoolしない。復号／変換／算法の予算と描画予算を分け、Noneかつ点滅無効の既存受理量を保つ。通常`--image`の明示display指定は、全JSON出力を32MiBに制限して完成結果だけを公開する。

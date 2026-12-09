@@ -1,0 +1,7 @@
+# 画像のコピー編集・クリップボード・PNG保存
+
+画像クリップボードは境界 `IImageClipboard` から標準Bitmapと寸法付き所有BGRAを渡す。Windowsの公開は実HWNDとLibraryImportを使い、bottom-up CF_DIB32と独自形式のHGLOBALを全て事前確保してからclipboardを置換する。成功したhandleの所有権はOSへ渡し、未公開handleだけを解放する。他OSはAvaloniaのdata transferとFlushを使う。読込みは独自BGRA、境界検査済みCF_DIB32、標準Bitmapの順で試し、入力の寸法・長さを検査して所有画素へコピーする。Cutは公開成功後にのみ消去し、失敗・読取り専用化・世代変更では元画素を保持する。実OSのクリップボードは自動検証がなく、実機の別writer／reader processで確認する。
+
+静止画像のコピー核はAppの `ImageEditSession` が原画のコピーと共有履歴を管理する。一操作の間は比較時の寸法・領域ID maskを固定してコピーし、操作ごとに領域の再比較結果も更新する。全領域コピー／三者autoをUndo一件とする。GUIの `ImagePanel` はForkしたsessionで編集・閾値変更を処理し、原画・再比較・強調と左右差分bitmapの生成、世代・取消・readonly確認後にまとめて採用する。失敗・取消・古い完了では確定済みsessionと表示を保持する。dirtyは履歴上のペインごとの変更回数と保存点から判定し、readonlyはコピー先と保存を制限するが共有Undo／Redoの許可を変えない。
+
+`ImagePngStore` は透明RGBを保持したPNG／単ページTIFF別名保存を担当し、TIFFはclassic little-endian・非圧縮RGBA8・unassociated alphaで出力する。入力画像・操作script・リンク・読取り専用出力を保護して、同一ディレクトリの一時ファイルから既存属性を保持して置換する。GUI保存は全タブの元入力・現在の入力・フィルター・workspaceも保護し、成功した側だけのsnapshot・パス・比較済みパス・保存点を更新する。`ImageCopyCommands` は全scriptのシミュレーションと上限付きJSONの生成完了後にexportを順次公開する。公開はファイル単位であり、後続の保存失敗や取消で先に保存した出力を巻き戻さない。元形式・多ページの編集保存は未対応。操作・上限・adapter境界は[画像の契約](../../Docs/IMAGE-VIEWER.md)へ集約する。

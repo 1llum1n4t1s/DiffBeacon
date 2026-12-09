@@ -32,7 +32,7 @@ TIFFは`.tif`／`.tiff`のclassic TIFFとBigTIFF、両byte orderの主IFDをペ�
 
 GUIの選択組HTMLは保存開始時の確定した重ね合わせ・点滅・強調画素を使い、その後の時間更新や設定変更を反映しない。全ページHTMLはページごとに表示を生成し、短い入力は末ページを反復する。前のページで縮めたワイプ境界と選択差分を引き継ぎ、差分のないページで解除した選択を後のページで復活させない。包装HTMLも各比較の確定表示を捕捉し、表示した原本と保存する原本のSHAが一致しない場合は保存を拒否する。原画PNGには重ね合わせ・強調・ワイプを焼き込まない。
 
-通常CLIの`--image`・`--image-regions`・`--report-project`は`--overlay-mode none|xor|alpha|anim`、`--overlay-alpha X`（0～1）、`--overlay-blink true|false`、`--overlay-period N`・`--blink-period N`（200～8000ms）を受け付ける。CLIはGUIの全体設定を読まず、無指定は重ね合わせなし・点滅なし。Alphaは明示CLI値、プロジェクトの値、既定0.3の順に使う。重ね合わせと点滅は表示だけを変え、差分数・原画SHA・終了コードを変えない。アニメーションと点滅のHTMLは出力時の静止画を保存する。
+通常CLIの`--image`・`--report-project`は`--overlay-mode none|xor|alpha|anim`、`--overlay-alpha X`（0～1）、`--overlay-blink true|false`、`--overlay-period N`・`--blink-period N`（200～8000ms）を受け付ける。CLIはGUIの全体設定を読まず、無指定は重ね合わせなし・点滅なし。Alphaは明示CLI値、プロジェクトの値、既定0.3の順に使う。重ね合わせと点滅は表示だけを変え、差分数・原画SHA・終了コードを変えない。アニメーションと点滅のHTMLは出力時の静止画を保存する。
 
 ## 回転・反転
 
@@ -92,41 +92,16 @@ TIFFは復号前に全主IFDの範囲・循環・型・タグ順と重複、stri
 
 復号が不完全と返された入力を拒否する。APNGは制御チャンクを認識した後に静止PNGへ退避せず、全チャンクのCRC・順序・連続sequence・矩形・枚数・IENDを検査する。各選択フレームまでのPNGデータを完全復号してから採用する。その他の形式ではデコーダーが完全な画素を返せる場合、GIF末尾や静止PNGのIENDなどが欠けても成功する場合があり、コンテナー全体の構造・CRCを独自に検証する契約ではない。読込み、復号の前後、画素・領域・描画の走査、ハッシュ、画面交換で取消を確認する。ネイティブの一回の復号中は中断せず、返却後に確認する。古い完了は破棄し、置換・終了でbitmapとCTSを解放する。
 
+## 表示位置
+
+GUIではペインを選び「位置 ←／→／↑／↓」で1ピクセルずつ移動する。全入力の各軸の最小位置を0へ正規化し、回転・反転の後の支持矩形へ適用する。読取り専用と多ページでも表示位置を変更でき、位置だけでは原画・dirty・Undoを変えない。採用済み位置をプロジェクトに保存・復元し、通常CLI・GUI HTML・プロジェクトHTML・包装HTMLでも同じcanvasへ表示する。通常`--image`と`--report-project`は`--left-offset X,Y`・`--middle-offset X,Y`・`--right-offset X,Y`で非負の絶対位置を指定する。中央なしの中央指定を拒否し、レポート上書き指定は保存設定を変更しない。自動位置合わせは未対応。PNG exportは表示キャンバスへ移動を焼き込まず原画自身の寸法で保存する。
+
 ## 原本照合の入口
 
-開発用 `DiffBeacon --image-regions LEFT [MIDDLE] RIGHT` は通常操作と同じWinIMerge v1.0.54の領域処理を呼び、全pair grid・領域ID・矩形をJSONで出す。既定は先頭、block size=8、threshold=0。`--block-size N` は1..256。全grid出力は262,144blockまで。フレームと閾値の指定は通常CLIと同じ。`--highlight-alpha X`（0..1）または `--selected-region N`（1始まり、0は未選択）の指定時だけ強調後の各paneの寸法・SHAを追加する。`--wipe-mode vertical|horizontal --wipe-position N`を指定すると強調後のワイプ画素も全BGRAで出す。ワイプ指定時の完成JSONは32MiBまでで、超過時は終了2・stdout空とする。明示した重ね合わせ・点滅指定も表示後の全BGRAを追加し、完成JSONを32MiBに制限する。回転・挿入削除検出・画像マージはこの領域診断に含めない。
+領域・コピー・行列整列・ワイプ・重ね合わせの開発用診断CLI（`--image-regions`・`--image-copy`・`--image-line-script`・`--image-align` など）は削除済みで、現在は実行できない。現行の画像比較は通常CLIの `--image`（`--block-size`・`--highlight-alpha`・`--wipe-mode`・`--overlay-mode` などを受け付ける）で行い、固定原本との照合は xUnit テストと各fixtureのREADMEの記録に拠る。
 
 原本の無改変関数・SHA・ライセンス・採取範囲は[領域fixture](../tests/Fixtures/ImageRegions/README.md)と[強調fixture](../tests/Fixtures/ImageHighlight/README.md)を参照する。復号用の独立した全RGBA/BGRA期待値は[画像fixture](../tests/Fixtures/Images/README.md)、実測範囲は[移行一覧](MIGRATION.md)へ記載する。
 
 ## 静止画像コピー核の診断
 
-開発用 `DiffBeacon --image-copy LEFT [MIDDLE] RIGHT --script SCRIPT_JSON [--hashes-only]` は単一フレームの二／三者画像を復号し、GUIと同じ表示変換・領域コピー・全pane共有のUndo／Redoを実行する。診断CLIでは位置ずらしと挿入削除も扱う。`mode`操作の`index`は0～2。ルートの`includeAlignment: true`は整列全画素・逆座標を追加し、診断出力だけを共通canvas4096画素までに制限する。[挿入削除fixture](../tests/Fixtures/ImageInsertions/README.md)と[強調fixture](../tests/Fixtures/ImageInsertionHighlight/README.md)を原本とする。拡張canvasの初期値はzero-filled BGRAで、FreeImageの新規画素・paste処理の完全互換は未確認。[コピーfixture](../tests/Fixtures/ImageCopy/README.md)の無改変原本143ケース・935状態と、[変換fixture](../tests/Fixtures/ImageTransforms/README.md)の288ケース・2,816状態も継続して照合する。
-
-scriptは `blockSize`（1..256、既定8）、`threshold`（有限の非負数、既定0）、`readOnly`（入力数と同じbool配列、既定全false）、`actions` を持つJSON object。操作のpane・領域indexは0始まり。未知・重複property、未知kind、必要値の欠落を拒否する。
-
-| kind | 必須値 | 処理 |
-| --- | --- | --- |
-| `copy` | `src`, `dst`, `index` | 選択領域のIDに属するblockの全原画BGRAをコピー |
-| `all` | `src`, `dst` | 全領域をコピーし、Undo一件として再比較 |
-| `auto` | `dst` | 中央には左右only、外側には中央onlyをコピー。競合は保持 |
-| `delete-rectangle` | `destination`, `rectangle` | `[left,top,right,bottom]`の半開矩形の全BGRAをゼロにし、一件の共有履歴として再比較 |
-| `paste-image` | `source`, `destination`, `x`, `y` | 操作時点の元pane画像を貼り付け、既存寸法との重なりをBGRAコピーして一件の共有履歴として再比較 |
-| `undo` / `redo` | なし | 全pane共有履歴を移動して再比較 |
-| `save` | `dst` | 診断用のsavepoint mark。ファイルを保存しない |
-| `set-savepoint` | `dst`, `index` | 診断用のsavepoint復元 |
-| `export` | `dst`, `path` | 原画を32bit PNGへ別名保存し、成功状態へsavepointを進める |
-| `rotate` | `dst`, `index` | 表示角度を0・90・180・270度に設定（反時計回り） |
-| `flipx` / `flipy` | `dst`, `index` | 水平／垂直の表示反転を0（無効）または1（有効）に設定 |
-| `offset` | `src`, `dst`, `index` | `dst`の表示位置へ横`src`・縦`index`ピクセルを加算し、全paneの各軸の最小値を引いて非負座標へ正規化 |
-
-矩形の診断操作は回転・反転後の原画内座標を使い、表示位置と整列ghostを含むキャンバス座標は受け取らない。削除は原画内の有効な空矩形も、貼り付けは重なりがない場合も履歴を一件作る。貼り付けは透明RGBを保持し、alpha合成や画像の拡張を行わない。読取り専用への編集は拒否する。[矩形fixture](../tests/Fixtures/ImageRectangles/README.md)は原本関数の画素操作とadapter境界を明示する。GUIの矩形選択・クリップボード・浮動画像の移動／拡張／確定は、この診断操作とは別の移植経路である。
-
-`offset`は表示設定で、読取り専用でも使用でき、原画・dirty・Undo履歴を変更しない。左上コピーの拡張で宛先位置が変わった場合、Undoは画素だけを戻し、位置を戻さない。PNG exportは表示キャンバスへ移動を焼き込まず原画自身の寸法で保存する。位置を含む診断は全stateの`offsets`配列を返す。位置操作を含まないscriptでもルートに`"includeOffsets": true`を指定すると同配列を取得できる。加算は64bitで正規化し、1600万ピクセルのcanvas・256M累積処理量を大きな確保の前に検査する。[位置fixture](../tests/Fixtures/ImageOffsets/README.md)の原本12ケース43状態を照合する。
-
-GUIではペインを選び「位置 ←／→／↑／↓」で1ピクセルずつ移動する。全入力の各軸の最小位置を0へ正規化し、回転・反転の後の支持矩形へ適用する。読取り専用と多ページでも表示位置を変更でき、位置だけでは原画・dirty・Undoを変えない。採用済み位置をプロジェクトに保存・復元し、通常CLI・GUI HTML・プロジェクトHTML・包装HTMLでも同じcanvasへ表示する。通常`--image`と`--report-project`は`--left-offset X,Y`・`--middle-offset X,Y`・`--right-offset X,Y`で非負の絶対位置を指定する。中央なしの中央指定を拒否し、レポート上書き指定は保存設定を変更しない。自動位置合わせは未対応。
-
-例えば `{"actions":[{"kind":"all","src":0,"dst":1},{"kind":"export","dst":1,"path":"result.png"}]}` は左の全差分を右へコピーしてPNGへ保存する。領域の矩形内に別の領域があれば触らない。コピー元は強調画面ではない。原本に合わせ、差分0の全コピーや採用0のautoも一件の履歴となりdirtyにする。コピー／再比較は仮状態で完了させてから確定し、Undo後の新編集は旧Redoを破棄する。
-
-PNGはUnpremulの原画から生成し、透明RGB・alphaを保持する。入力全画像と操作scriptへの上書き、読取り専用pane・既存出力、リンク経由の入出力を拒否する。同じディレクトリの一時ファイルから原子的に置換し、既存属性とUnix modeを保持する。元形式・BPP／palette・アニメーション／多ページcontainerの保存ではない。
-
-scriptは1 MiB・64操作、履歴は128件・256 MiB、コピーblock走査と再比較の累積作業は256Mピクセルまで。診断の全gridは262,144block、JSONは32 MiBまでで、原画base64の増幅も変換前に確認する。`--hashes-only` は表示画素のbase64だけ省略する。全操作と全stateのシミュレーション・JSON出力検査を完了してからexportを保存するため、その前の構文・予算エラーでは既存出力を保持する。複数exportは各ファイルを順次保存し、途中のOS保存失敗時に先行ファイルまで巻き戻す契約ではない。成功は差分の有無によらず終了コード0、失敗2。JSONは初期状態と各操作後の表示画素・変換・領域・履歴／dirty／savepointを返す。
+削除済み（履歴）。`--image-copy` によるscript操作（コピー・矩形・位置・挿入削除・export）の診断入口は現在ない。操作の契約は上の各節（編集とPNG保存、回転・反転、行・列の挿入と削除、位置）と、[コピーfixture](../tests/Fixtures/ImageCopy/README.md)・[変換fixture](../tests/Fixtures/ImageTransforms/README.md)・[位置fixture](../tests/Fixtures/ImageOffsets/README.md)・[矩形fixture](../tests/Fixtures/ImageRectangles/README.md)の原本記録を参照する。

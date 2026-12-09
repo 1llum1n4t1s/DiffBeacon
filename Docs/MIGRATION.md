@@ -1,6 +1,8 @@
 # .NET 11 / Avalonia 移行の到達点
 
 > この文書が引用している旧ソースの一部は削除済みで、コミット `1e20ea61e` の git 履歴で参照できる。
+>
+> 以下の履歴・実測記録が挙げる E2E（`tests/DiffBeacon.E2E`）、`--self-test` 系の自己検証、`Headless*Checks`、`verify*.py` の独立reader、開発用の `--*-only`・`--*-script` 入口は削除済みで、現在は実行できない。現行の検証は [ローカル検証とCI検証](agents/local-and-ci-verification.md) の xUnit テストと発行物の起動検査である。記録は当時の実測範囲を示すもので、現行の自動検証の範囲とは区別する。
 
 ## 未完了の移植（2026-11-21 時点）
 
@@ -28,7 +30,7 @@
 - このアプリで矩形コピー・切り取りした文字列は、左上の列へ行ごとに差し込む。届かない行は空白で埋め、末尾を超える分は行を足す。折りたたんだ行にかかる列貼り付けは拒否する。それ以外の文字列は矩形の列を消して左上へそのまま貼る。他のアプリの矩形クリップボード形式には対応しない。
 - 矩形選択中の Enter・Shift+Enter・Shift+Tab は、ゴースト行が本物の行にならないよう何も変えず、状態欄に理由を出す。
 - 表はセルの行×列の範囲で、コピー・切り取り・削除・左上からの貼り付け（表の端を超える分は切り捨て）に対応する。CSV原文の文字の矩形は作らない。操作は[表の操作](TABLE-EDITOR.md#セル範囲の操作)。
-- 限定検証の selector は `--edit-commands-only` と `--table-rectangle-only`（[E2E の手順](../tests/DiffBeacon.E2E/README.md)）。実OSのクリップボードと全体E2E・Native AOT・他RIDは、この節では確認済みとしない。
+- 限定検証の selector は `--edit-commands-only` と `--table-rectangle-only`（旧E2Eは削除済み）。実OSのクリップボードとNative AOT・他RIDは、この節では確認済みとしない。
 
 <a id="archive-write-2026-12-09"></a>
 
@@ -936,7 +938,7 @@ Windows x64 Native AOTは実PID26104・142.080秒・警告0・OS終了0・保持
 
 ## 一般行変換の検索関数（2026-10-12）
 
-純Coreへ`StrCount`／`StrFind`を追加した。重ならない一致数、0始まりの一致回、UTF-8 byte位置、ASCIIのcase fold、第一引数のscalar／直下arrayへの適用を旧関数本体に照合する。検索patternは関数評価内で遅延生成し、none・空配列・全noneでは作らない。UTF-8 bytesとKMP prefixの容量を確保前に共有予算へ計上し、超過は候補全体を拒否する。Text／RAW表、三者maskとgroup順、共通dialog、保存／復元・HTML・包装は既存経路を使用し、原文セルと保存本文を保持する。[Core契約](../Src/DiffBeacon.Core/README.md#一般行変換)、[固定原典と境界](../tests/Fixtures/LineTransformSearch/README.md)、[限定E2E](../tests/DiffBeacon.E2E/README.md#一般行変換の限定検証)を参照。
+純Coreへ`StrCount`／`StrFind`を追加した。重ならない一致数、0始まりの一致回、UTF-8 byte位置、ASCIIのcase fold、第一引数のscalar／直下arrayへの適用を旧関数本体に照合する。検索patternは関数評価内で遅延生成し、none・空配列・全noneでは作らない。UTF-8 bytesとKMP prefixの容量を確保前に共有予算へ計上し、超過は候補全体を拒否する。Text／RAW表、三者maskとgroup順、共通dialog、保存／復元・HTML・包装は既存経路を使用し、原文セルと保存本文を保持する。[Core契約](../Src/DiffBeacon.Core/README.md#一般行変換)、[固定原典と境界](../tests/Fixtures/LineTransformSearch/README.md)を参照（旧限定E2Eは削除済み）。
 
 最終b14/e11はRelease build警告0・エラー0、実App限定E2E1,367成功・0失敗・0skip（252命令）、UI231成功・0失敗。実PID34240・birth・保持handle・終了0・両EOF・timeoutなし、54.662秒を確認した。別readerは検索68ケースの62原典一致と引数数不正6件の公開compile拒否・原文保持、全370 fieldsを照合し、従来scalar500／array465 fieldsも維持した。原典の6評価エラーと公開constructorの6解析エラーを同じ資格として扱わない。RAW Column2の引用符を含む位置5、dialogの二重適用・取消、三者表の編集・Undo／Redo・明示保存・再読込み、HTMLと古い候補の拒否をPNGとJSONで確認した。256規則・60,000 byte needleの不要pattern6例は成功し、検索元のある2例は共有上限で拒否して入力・workspace・既存HTMLのSHAを保持した。公開stderrはworkと生成量の理由をまとめるため、個別カウンターの先着は断定しない。旧C++ parser／Optimize全体、他OS／RID、実OS dialog／pointer／clipboardは未検証で、残る関数／typed literal等の移植は未完了。
 
@@ -956,7 +958,7 @@ b11e9の実App限定E2Eは734成功・0失敗・0skip（146命令）、描画・
 
 純Coreの式解析・provider・共有予算、Text／Tableと三者の実pane mask、同期点・フォルダー三者・4ペイン結果へ一般行変換を接続した。共通の「行変換…」dialog、繰返し指定の`--line-transform all|left|base|right EXPRESSION`、project／workspaceのoptional規則、`--report-project`の保存規則と同flagによる上書き、HTMLの原文・ignored分類と設定表示を追加した。動的`ColumnRange`・基本scalar式・同mask／異maskの順序付きpipeline・プレーンテキスト適用は対応する。静的列範囲／列除外は引き続き行対応補助であり、一般変換を元セルへ再適用しない。
 
-対応構文と拒否範囲は [Core README](../Src/DiffBeacon.Core/README.md#一般行変換)、RAW入力とセル表示は [表の契約](TABLE-EDITOR.md#一般行変換と静的な列指定)、限定実行は [E2E手順](../tests/DiffBeacon.E2E/README.md#一般行変換の限定検証) を参照。生成CR/LFの原行写像・非ASCII区切り文字／引用符・PCRE typed pattern／日時／typed literal／Unicode case等の残る旧言語とparser全体、旧callerの全file I/Oは未完了。旧WinMergeの一般フィルター全機能の互換完了とは扱わない。
+対応構文と拒否範囲は [Core README](../Src/DiffBeacon.Core/README.md#一般行変換)、RAW入力とセル表示は [表の契約](TABLE-EDITOR.md#一般行変換と静的な列指定)。旧限定E2Eは削除済み。生成CR/LFの原行写像・非ASCII区切り文字／引用符・PCRE typed pattern／日時／typed literal／Unicode case等の残る旧言語とparser全体、旧callerの全file I/Oは未完了。旧WinMergeの一般フィルター全機能の互換完了とは扱わない。
 
 最終b10e8ビルドの限定実測は実App E2E 444成功・0失敗・0skip（96命令）、UI 180成功・0失敗、C++固定原典86ケース（73正常・13拒否）の独立reader 500 fields一致。実PID・birth・終了コード0、保持したprocess handleとstdout／stderr EOF、timeoutなしを確認した。原典関数本体と明示AST adapterの境界は [fixture記録](../tests/Fixtures/LineTransforms/README.md) に固定する。二者で未使用のBase規則、静的Right指定、元セル同一で比較キーだけ異なる行のGUI／CLI／HTML分類、変換後の正規表現・空行無視、古い候補の拒否、原文保存とdialog PNGも確認した。処理予算0で一般キーが異なる場合は退避理由を保持し、静的指定だけで意味差を無視しない。この基本pipelineを含む最新の全体managed UI／E2E・Windows x64 Native AOT検証は直前の配列演算節のb11記録を参照する。他OS／RID、実OS dialog／pointer／clipboardの資格へは流用しない。
 
@@ -1039,7 +1041,7 @@ BZip2／Zの本文形式Auto／File／Tarをgzip専用設定から分離しま�
 
 source292の41fileを実repoへ取り込み済みです（import receipt SHA `A867FB6F40D08955D38F51E0407C614DECFB8D76F2EFEB3BA682EE9A08112016`）。各層の`containerCompressionPayloadKinds`を選択identity・保存版prefixへ含めます。非Auto保存と明示v9入力はproject-copy／包装でv9を保持し、v1〜v8への新field混入はnullを含め拒否します。gzipだけのv8を維持します。typed入力の原本rootは固定readonly、論理作業版の編集は`InheritedReadOnly=false`を明示した側だけです。包装で原本basenameを維持します。裸BZip2／Z writer・内側repack・複合writerは未対応です。
 
-外部候補build10は警告0／エラー0です。App SHA `2152ACEE096B14A8F050C36752C7F55ECB3C53B37C2072F32434FBAACA852913`の限定GUIは83成功／0失敗で、専用独立readerは67ケース・23原本・15復号ケースを照合して終了0／EOFでした。通常一覧257 DIP・最小850×550一覧101 DIPで、先頭行と操作への到達を確認しました。read end閉鎖と全5 actorの同一出生process不在、source／payload不変を確認しています。証拠は外部Temp `Codex/DiffBeacon/bare-compression292-ui-recheck10-prep-7b6cb4b0f2634be7a86f2da55156c97e/final-closeout.json`、SHA `98099588767DD17B32337C0A9E4C9395FE73F530BCA4916DD6623582B75BC11C`です。[UI契約](../tests/Fixtures/Archives/BareCompression/UI-CONTRACT.md)と[独立reader](../tests/Fixtures/Archives/BareCompression/verify-ui.py)に照合境界を記載します。
+外部候補build10は警告0／エラー0です。App SHA `2152ACEE096B14A8F050C36752C7F55ECB3C53B37C2072F32434FBAACA852913`の限定GUIは83成功／0失敗で、専用独立readerは67ケース・23原本・15復号ケースを照合して終了0／EOFでした。通常一覧257 DIP・最小850×550一覧101 DIPで、先頭行と操作への到達を確認しました。read end閉鎖と全5 actorの同一出生process不在、source／payload不変を確認しています。証拠は外部Temp `Codex/DiffBeacon/bare-compression292-ui-recheck10-prep-7b6cb4b0f2634be7a86f2da55156c97e/final-closeout.json`、SHA `98099588767DD17B32337C0A9E4C9395FE73F530BCA4916DD6623582B75BC11C`です。[UI契約](../tests/Fixtures/Archives/BareCompression/UI-CONTRACT.md)と独立reader（`verify-ui.py`、削除済み）に照合境界を記載します。
 
 限定CLIの160命令・395成功は以前の候補build3での証拠であり、build10のCLI成功へ読み替えません。source288の旧baselineは全体UI13,758成功／0失敗、525.954秒で600秒内、5独立readerとwriterの全byte照合を確認しました。原典は外部Temp `Codex/DiffBeacon/normal-whole-ui-source288-prep-a3715d62177448e0a3763060008adbd1/actual-whole-ui-closeout.json`、SHA `91AD425ADBD5573FC5741A7BAFA4B7277862302978266C9FEE2E509669853E89`です。続く全体E2Eは7,826命令・163,826成功／0失敗／固定skip5、終了0・両stream EOFでした。原典は外部Temp `Codex/DiffBeacon/full-e2e-source288-7826-prep-f0fda05464c844949a1d24c60bfb9a84/actual-full-e2e-closeout.json`、SHA `ADFB4F4152826DFBD8018D9E2AD99191E6EABAAB5BFD5FCCF75C84F102E117B6`です。これらはsource288のmanaged実測で、Optionsの2gap・Treeの実OS終端・prior-scroll視覚golden・native picker／OS pointer／clipboard／Native／他RIDの未資格を維持します。実repo反映済みsource292の通常solution build・全体UI・全体E2E、Native AOT、他RID、通常デスクトップ、実OS pointer／clipboard／native pickerはまだ未検証です。外部候補build10の限定GUI83成功／reader67照合と、CLI旧候補build3の複製／包装契約の実測を、実repoの全体資格へ読み替えません。PNGの復号とbounds照合を、全画素の独立goldenやowner event traceへ拡張しません。以下のsource288以前の履歴は各時点の資格として保持します。
 
@@ -1129,7 +1131,7 @@ Native専用の独立照合でもTree377 checks／64 views／58 input facts／PN
 
 ## 中央も編集する独立三者テキスト
 
-三側のPhysical／Untitled／実在Archive葉と選択pairをv6 projectに保持し、全6方向の差分コピー、全3側の編集・保存、三側原文HTMLとパッチなしの包装を実装しています。内包の通常保存は原本を保持した作業版へ保存し、外部保存した側だけPhysicalへ切り替えます。継承readonlyはfalseの明示だけ編集を許可し、未保存の内包本文／dirty Untitledはworkspace保存と包装を拒否します。操作は[README](../README.md)、保存・採用の境界は[設計のデータフロー](../DESIGN.md#データフロー)、再現入力と別processの照合は[独立Text](../tests/Fixtures/IndependentText/README.md)と[実在Archive Text](../tests/Fixtures/IndependentArchiveText/README.md)を参照してください。独立不在入力・provider変換・patch包装、旧エディター全操作の移植は残っています。マージ結果のGUI接続と検証状況は上記の節を参照してください。
+三側のPhysical／Untitled／実在Archive葉と選択pairをv6 projectに保持し、全6方向の差分コピー、全3側の編集・保存、三側原文HTMLとパッチなしの包装を実装しています。内包の通常保存は原本を保持した作業版へ保存し、外部保存した側だけPhysicalへ切り替えます。継承readonlyはfalseの明示だけ編集を許可し、未保存の内包本文／dirty Untitledはworkspace保存と包装を拒否します。操作は[README](../README.md)、保存・採用の境界は[設計のデータフロー](../DESIGN.md#データフロー)、再現入力と別processの照合は独立Text（fixtureは削除済み）と[実在Archive Text](../tests/Fixtures/IndependentArchiveText/README.md)を参照してください。独立不在入力・provider変換・patch包装、旧エディター全操作の移植は残っています。マージ結果のGUI接続と検証状況は上記の節を参照してください。
 
 Physical／Untitledまでの基準版SHA `cb666d5b2c59af1b854cc5caef2b6a26fc1090b0` は [4RID CI](https://github.com/1llum1n4t1s/DiffBeacon/actions/runs/37625308016) と [CodeQL](https://github.com/1llum1n4t1s/DiffBeacon/actions/runs/37625307942) が成功し、4RIDのNative AOT・全体E2E・headless UIを独立に照合済みです。Windows各構成はE2E161,856成功／0失敗／5skip・7,070命令・UI11,369成功、macOS各構成はE2E161,927成功／0失敗／11skip・7,089命令・UI11,275成功でした。公式ZIP・固定source・実行receiptと全822 root PNGの照合根拠は `artifacts/local/folder-threeway-next/text-next73/ci135/accept147/run167/receipt.json` と同directoryの `runtime-summary167.json` です。基準版の通常全体E2E成功は `whole131` にも保持しています。先行全体実行の未知version fixture不一致はv7での拒否検証へ更新後に解消しており、失敗原本は保持しています。
 
@@ -1139,7 +1141,7 @@ Physical／Untitledまでの基準版SHA `cb666d5b2c59af1b854cc5caef2b6a26fc1090
 
 後続の通常GUIでは「三側の入力を選択」からPhysical／Untitled／実在Archive葉を組み合わせ、検証後に新しいタブへ開く入口を追加しています。基本32件、保存版・読取り専用・古い完了16件、アーカイブ15件、実暗号化親と異なるパスワードの兄弟1件、閉鎖寿命9件、コピー・保存・包装8件の計81ケースをWindows managedで独立受理しました。閉鎖時に一覧読込み／pickerの終了より先に完了が返る問題は修正前に再現し、修正後の元Task完了・配列消去を独立照合しました。同段階の全体E2Eは161,958成功／0失敗／5skip・7,117命令、全体UIは12,744成功／0失敗・実終了0です。根拠は `artifacts/local/folder-threeway-next/text-next73/fulle2e344-parent-accept369.json`、`fullui344-parent-accept357.json`、`accept361/HANDOFF.txt` です。これらの未コミットGUI追加は上記8fffの4RID資格に含めません。
 
-さらに保存版のflat／二重内包ZIPの2ケースでは、実ボタンによる三側作業保存・project保存／再読込み・パッチなし包装・通常アーカイブの全展開・展開project再読込みを確認しました。実アプリPID16940の終了0・GUI58検査、別readerの3,552検査と4PNGの独立復号が成功し、BOM／混在改行・全asset・全ZIP entry／CRC／SHAを照合しました。根拠は同証拠rootの `savedarchive366-receipt.json` と `savedarchive371-reader/receipt.json` です。この限定実証は後述の全体検証と区別します。限定手順と独立照合の条件は [E2E手順](../tests/DiffBeacon.E2E/README.md) と [Saved Archives fixture](../tests/Fixtures/IndependentTextInputSavedArchives/README.md) を参照してください。
+さらに保存版のflat／二重内包ZIPの2ケースでは、実ボタンによる三側作業保存・project保存／再読込み・パッチなし包装・通常アーカイブの全展開・展開project再読込みを確認しました。実アプリPID16940の終了0・GUI58検査、別readerの3,552検査と4PNGの独立復号が成功し、BOM／混在改行・全asset・全ZIP entry／CRC／SHAを照合しました。根拠は同証拠rootの `savedarchive366-receipt.json` と `savedarchive371-reader/receipt.json` です。この限定実証は後述の全体検証と区別します。独立照合の条件は旧E2E（削除済み）と [Saved Archives fixture](../tests/Fixtures/IndependentTextInputSavedArchives/README.md) を参照してください。
 
 その後、内包Archiveコンテナーを表示中の親タブから入力選択を開く経路を修正しました。修正前のcontainer／leaf検証の例外（実終了2）と、初回Load前に初期chainが消える実process PID17240の観測を `artifacts/local/folder-threeway-next/text-next73/container381-parent-baseline.json` に保持しています。初期ModeがArchiveならcontainerとして検証し、RootPathの遅延TextChangedを同期PropertyChanged／TextPropertyへ替えて初期chainを保持します。1段／2段の非numeric・legacy7コンテナーについて、公開入口から初期未選択の比較拒否、同chainの一覧Load、同root pickerの保持、別root選択時のchain解除、明示leaf選択後の比較とreadonly／本文／原本保持を確認しました。旧flat／二重内包保存2件にこの2件を加え、実App PID1020終了0・GUI153成功／0失敗、別reader PID6964終了0・4ケース／5,318検査／6PNG・source不変を確認しました。実証は [実アプリreceipt](../artifacts/container380/root-fix/receipt.json)・[生stdout](../artifacts/container380/root-fix/stdout.txt)・[reader process](../artifacts/container380/reader-process/receipt.json)・[reader結果](../artifacts/container380/reader-process/result.json) です。旧58GUI／3,552readerの2件は歴史証拠として保持し、現在4件の実証とは区別します。この限定実証は後述の全体検証と区別します。
 
@@ -1165,7 +1167,7 @@ source pinの修正では、CC0の `Archives/Sources/regenerate.py` をGit HEAD�
 
 以前のSHA `32b8cce957bf12a21fb8aec7706d1590aeb43550` のMac Intel E2Eは `Process.StartTime` 取得例外で実終了を回収できず、採用しませんでした。圧縮原本と失敗assertionは `artifacts/local/folder-sync-next/github-current-head-inspection-01` に保持しています。
 
-検証用launcherは固定startup gateのnonce／実PIDを照合して実OSの開始時刻を取得し、同PIDのexecでアプリを起動します。部分出力と完了フラグを同一の確定snapshotへ揃え、回収失敗をnativeの成功へ置き換えません。上記基準版の4RID資格では両Macの実LaunchEvidence・実終了・全stream回収を独立照合済みです。任意の取消／pipe解放の実時間まで検証したことは意味しません。操作・記録の契約は [E2Eの手順](../tests/DiffBeacon.E2E/README.md) を参照してください。
+検証用launcherは固定startup gateのnonce／実PIDを照合して実OSの開始時刻を取得し、同PIDのexecでアプリを起動します。部分出力と完了フラグを同一の確定snapshotへ揃え、回収失敗をnativeの成功へ置き換えません。上記基準版の4RID資格では両Macの実LaunchEvidence・実終了・全stream回収を独立照合済みです。任意の取消／pipe解放の実時間まで検証したことは意味しません。操作・記録の契約は旧E2E（削除済み）にありました。
 
 ## バイナリの任意byte選択・clipboardと直接入力（managed／全4RID Native AOT実測）
 

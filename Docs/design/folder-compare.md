@@ -1,0 +1,9 @@
+# 三者フォルダー比較とフォルダー条件式
+
+三者フォルダーは左0・中央1・右2を一度ずつ走査した共通階層モデルを持つ。中央には既存projectの`BasePath`・`BaseReadOnly`を使用し、テキストの祖先マージとは入力形式で区別する。presence、側別kind／除外／走査状態、三つのpairと全体status、旧原本に基づくOnlyLeft／OnlyMiddle／OnlyRight／AllChanged分類を分けて保持する。不在側はFullの空本文に相当するが、実在する空fileとはpresenceが異なり、存在補正は全体statusだけへ適用する。各file組の内容は一側256 MiB・三側共通768 MiB以内で一度ずつ読み、三つのGNU照合で一つの作業予算を共有する。上限時の近似や途中結果をEqualとして採用せず比較Errorとする。既定原本の同等性と、任意コメント／正規表現／置換の全旧互換を区別する。
+
+フォルダーの三者コピーは`DirectorySideMapping`で全6方向のsource／destination／root／stateを一元化し、既存の準備・確認・公開・取消経路を共有する。DifferencesOnlyのgateは三者全体のstatusを使用するため、選択pairだけがEqualでも第三側が異なれば候補になる。コピー元の不在・元側除外・Errorを拒否し、コピー先のreadonlyと非コピー先全rootへの出力保護を確認する。GUIの中央変更や方向変更も世代を無効化し、確認中の変更で旧コピーを実行しない。再比較とproject保存・復元は中央を保持する。FolderのHTML／包装、不在側を含む子fileのオープン、旧Shell全操作はこのモデル追加の検証範囲に含めない。
+
+フォルダー一覧（`ComparisonPane.FolderList`）は本家 `DirView` の列・状態アイコン・行色・文言を使う。見出しクリックの並べ替え（`ComparisonPane.FolderSort`。名前はフォルダー先頭、更新日時は実時刻、安定、ツリーは兄弟どうし）と境界ドラッグの隣接2列間の幅移動（最小40 DIP・合計一定）は表示順・幅だけを変える。列の表示・順序は `FolderColumnsDialog`（定義は `FolderColumnCatalog` の本家の列だけ）で選び、二者と三者で別に `FolderColumnOptionsStore`（`folder-columns.json`、16 KiB上限）へ保存する。不正な設定は既定の列で表示してファイルを書き換えず、保存失敗時は表示を変えない。見出しドラッグの列入替えと本家の追加プロパティ等の列は未対応。
+
+フォルダー式は既存AST上の6種のOptimize override、部分fold、共有65,536作業予算とリストcacheを使う。provider不在guardと引数のruntime未評価を、guard前の子Optimizeから区別する。側別`LineAt`／`LineOffsetAt`／`Column`／`ColumnRange`／`ColumnAt`／`ColumnOffsetAt`は二者／三者の側対応とprefix指定を保持する。全条件式はProp／FullPathの有無によらず全側DIFFITEMを一度評価し、正規表現`f:`／`d:`だけを側別に評価する。存在属性はBoolで、`FileExists`／`FileMissing`／`Missing`と側prefix付き`IsFolder`を扱う。式の二重引用符は引用符の二重化とraw backslashを使い、単一引用符のescape拡張と`f:`／`d:`の旧quote規則を保つ。Prop引数は括弧付きの文字列literal一つに限定する。DateStrは既存formatterと通常のfixed-offset source contractを使う。年範囲は[-4713,9999]でyear 0を許容し、年10000を拒否する。実mtimeのpre-1970／FileTimestampのunsigned変換とnative year 0の実oracle一致は未認定である。全parser／AST、provider-presentの本文取得、40 field全体と任意PCRE互換の移植完了は主張しない。
