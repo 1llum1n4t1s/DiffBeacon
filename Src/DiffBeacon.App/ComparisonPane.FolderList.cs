@@ -55,7 +55,7 @@ public sealed partial class ComparisonPane
         }
         _folderColumnHeaderHost.Child = _folderColumnHeader;
         ScrollViewer.SetHorizontalScrollBarVisibility(_directoryList, ScrollBarVisibility.Disabled);
-        _directoryList.Background = Brushes.White;
+        _directoryList.Background = WinMergeColors.Surface;
         _directoryList.ContainerPrepared += (_, args) =>
         {
             // 本家と同じく行全体を状態の色で塗る。選択色はFluentの選択スタイルが優先して上書きする。
@@ -64,11 +64,11 @@ public sealed partial class ComparisonPane
             item.Background = item.DataContext is DirectoryEntry entry ? FolderRowBrush(entry) : Brushes.Transparent;
         };
         // 本家（エクスプローラー風の一覧）に近い淡い青の選択色。行の状態色の上でも選択が分かるよう不透明にする。
-        _directoryList.Resources["SystemControlHighlightListAccentLowBrush"] = new SolidColorBrush(Color.FromRgb(204, 232, 255));
-        _directoryList.Resources["SystemControlHighlightListAccentMediumBrush"] = new SolidColorBrush(Color.FromRgb(184, 220, 252));
-        _directoryList.Resources["SystemControlHighlightListAccentHighBrush"] = new SolidColorBrush(Color.FromRgb(164, 208, 250));
-        _directoryList.Resources["SystemControlHighlightListLowBrush"] = new SolidColorBrush(Color.FromRgb(229, 243, 255));
-        _directoryList.Resources["SystemControlHighlightListMediumBrush"] = new SolidColorBrush(Color.FromRgb(204, 232, 255));
+        _directoryList.Resources["SystemControlHighlightListAccentLowBrush"] = WinMergeColors.SelectionLow;
+        _directoryList.Resources["SystemControlHighlightListAccentMediumBrush"] = WinMergeColors.SelectionMedium;
+        _directoryList.Resources["SystemControlHighlightListAccentHighBrush"] = WinMergeColors.SelectionHigh;
+        _directoryList.Resources["SystemControlHighlightListLowBrush"] = WinMergeColors.SelectionHover;
+        _directoryList.Resources["SystemControlHighlightListMediumBrush"] = WinMergeColors.SelectionLow;
         InitializeFolderColumnMenu();
         UpdateFolderListChrome();
     }
@@ -165,7 +165,7 @@ public sealed partial class ComparisonPane
                 Width = 14, Height = 14, MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), FontSize = 10,
                 Margin = new Thickness(0, 0, 3, 0), VerticalAlignment = VerticalAlignment.Center,
                 HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-                Background = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(150, 150, 150)), BorderThickness = new Thickness(1),
+                Background = WinMergeColors.Surface, BorderBrush = new SolidColorBrush(Color.FromRgb(150, 150, 150)), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(0), Foreground = WinMergeColors.FrameText,
                 Focusable = false, IsVisible = FolderCanExpand(entry), IsEnabled = FolderTreeInputAllowed,
             };
@@ -430,7 +430,7 @@ public sealed partial class ComparisonPane
         if (entry.IsFiltered) return WinMergeColors.FolderFiltered;
         if (!FolderExistsOnAllSides(entry)) return WinMergeColors.FolderMissing;
         if (entry.Status is DirectoryDifferenceKind.Modified or DirectoryDifferenceKind.TypeConflict) return WinMergeColors.FolderDifference;
-        return Brushes.White;
+        return WinMergeColors.Surface;
     }
 }
 

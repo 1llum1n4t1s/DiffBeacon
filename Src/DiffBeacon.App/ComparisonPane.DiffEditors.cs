@@ -235,7 +235,7 @@ public sealed partial class ComparisonPane
         var text = document.GetText(row.Offset, row.Length);
         var width = Math.Max(40, side.View.Bounds.Width - 48);
         var formatted = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(side.View.FontFamily), side.View.FontSize, Brushes.Black);
+            new Typeface(side.View.FontFamily), side.View.FontSize, WinMergeColors.FrameText);
         return Math.Max(1, (int)Math.Ceiling(formatted.Width / width));
     }
 
@@ -464,7 +464,7 @@ public sealed partial class ComparisonPane
             var ending = _paneEol[index].Text ?? "";
             var differ = index > 0 && show && (encoding.Length > 0 && encoding != (_paneEncoding[0].Text ?? "")
                 || ending.Length > 0 && ending != (_paneEol[0].Text ?? ""));
-            var mark = differ ? WinMergeColors.WordDifference : Brushes.Transparent;
+            IBrush mark = differ ? WinMergeColors.WordDifference : Brushes.Transparent;
             _paneEncoding[index].Background = mark; _paneEol[index].Background = mark;
         }
     }
@@ -721,7 +721,7 @@ public sealed partial class ComparisonPane
             View = new TextEditor
             {
                 Name = name, FontFamily = new FontFamily(DiffTextViewOptions.DefaultFontFamilyName), FontSize = 13,
-                ShowLineNumbers = false, WordWrap = false, Background = Brushes.White, Foreground = Brushes.Black,
+                ShowLineNumbers = false, WordWrap = false, Background = WinMergeColors.Surface, Foreground = WinMergeColors.FrameText,
                 HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             };

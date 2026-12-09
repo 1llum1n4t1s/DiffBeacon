@@ -20,7 +20,7 @@ internal sealed class LocationPane : Control
     private const double BarMargin = 4;
     private const double BarGap = 3;
 
-    private static readonly IBrush BarBackground = Brushes.White;
+    private static readonly IBrush BarBackground = WinMergeColors.Surface;
     private static readonly IPen BarOutline = new Pen(new SolidColorBrush(Color.FromRgb(160, 160, 160)), 1);
     private static readonly IBrush ViewportFill = new SolidColorBrush(Color.FromArgb(48, 64, 96, 224));
     private static readonly IPen ViewportOutline = new Pen(new SolidColorBrush(Color.FromRgb(64, 96, 224)), 1);

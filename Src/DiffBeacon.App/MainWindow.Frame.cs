@@ -125,7 +125,7 @@ public sealed partial class MainWindow
         darkTheme.Click += (_, _) =>
         {
             _darkTheme = Application.Current!.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Dark;
-            Application.Current.RequestedThemeVariant = _darkTheme ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+            ApplyTheme(_darkTheme);
             darkTheme.IsChecked = _darkTheme;
             SaveViewMenuOptions();
         };
@@ -339,7 +339,7 @@ public sealed partial class MainWindow
     {
         var titleText = new TextBlock
         {
-            Text = title, MaxWidth = 280, FontFamily = TabFont, FontSize = 12, Foreground = Brushes.Black,
+            Text = title, MaxWidth = 280, FontFamily = TabFont, FontSize = 12, Foreground = WinMergeColors.FrameText,
             TextDecorations = null, TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
         };
@@ -347,7 +347,7 @@ public sealed partial class MainWindow
         {
             Content = "×", Width = 16, Height = 16, Padding = new Thickness(0), FontSize = 11,
             Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-            Foreground = Brushes.Black, VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
+            Foreground = WinMergeColors.FrameText, VerticalAlignment = VerticalAlignment.Center, IsVisible = false,
         };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         header.Children.Add(SessionKindIcon(project));
@@ -356,7 +356,7 @@ public sealed partial class MainWindow
         var item = new TabItem
         {
             Header = header, Content = pane, FontFamily = TabFont, FontSize = 12,
-            MinHeight = 28, Padding = new Thickness(0), Foreground = Brushes.Black,
+            MinHeight = 28, Padding = new Thickness(0), Foreground = WinMergeColors.FrameText,
             VerticalContentAlignment = VerticalAlignment.Center, FocusAdorner = null,
         };
         close.Click += async (_, _) => await CloseSessionAsync(item);
@@ -430,7 +430,7 @@ public sealed partial class MainWindow
         {
             new Setter(TabItem.FontFamilyProperty, TabFont),
             new Setter(TabItem.FontSizeProperty, 12d),
-            new Setter(TabItem.ForegroundProperty, Brushes.Black),
+            new Setter(TabItem.ForegroundProperty, WinMergeColors.FrameText),
             new Setter(TabItem.BackgroundProperty, Brushes.Transparent),
             new Setter(TabItem.BorderThicknessProperty, new Thickness(0)),
             new Setter(TabItem.PaddingProperty, new Thickness(0)),
@@ -1082,5 +1082,24 @@ public sealed partial class MainWindow
         if (control && !alt && !shift && e.Key == Key.W) { e.Handled = true; await CloseActiveSessionAsync(); return true; }
         if (control && !alt && !shift && e.Key == Key.Q) { e.Handled = true; Close(); return true; }
         return false;
+    }
+
+    /// <summary>
+    /// 明暗を切り替える。Fluent のテーマに加え、このアプリが持つ配色（差分色・外枠・面）も差し替える。
+    /// 配色のブラシは可変で色だけを更新するため、描画を自前で行う部品（位置バー・定規・エディターの行背景）は再描画を促す。
+    /// </summary>
+    internal static void ApplyTheme(bool dark)
+    {
+        WinMergeColors.Apply(dark);
+        CrystalTheme.Apply(dark);
+        if (Application.Current is not { } application) return;
+        application.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        if (application.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop) return;
+        foreach (var window in desktop.Windows)
+            foreach (var visual in window.GetVisualDescendants().OfType<Control>())
+            {
+                visual.InvalidateVisual();
+                if (visual is AvaloniaEdit.Rendering.TextView textView) textView.Redraw();
+            }
     }
 }

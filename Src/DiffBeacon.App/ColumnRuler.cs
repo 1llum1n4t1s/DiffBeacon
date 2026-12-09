@@ -111,7 +111,7 @@ internal sealed class ColumnRuler : Control
             if (column % 10 == 0)
             {
                 var label = new FormattedText(column.ToString(), System.Globalization.CultureInfo.InvariantCulture,
-                    FlowDirection.LeftToRight, face, fontSize, Brushes.Black);
+                    FlowDirection.LeftToRight, face, fontSize, WinMergeColors.FrameText);
                 context.DrawText(label, new Point(x + 1, 0));
             }
         }

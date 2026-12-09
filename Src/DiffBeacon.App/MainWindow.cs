@@ -90,8 +90,7 @@ public sealed partial class MainWindow : Window
         _ocrCommand = textViewOptionsStore.Current.OcrCommand;
         _detectMovedBlocks = textViewOptionsStore.Current.DetectMovedBlocks;
         _moveCursorOnClick = textViewOptionsStore.Current.MoveCursorOnClick;
-        if (Application.Current is { } application)
-            application.RequestedThemeVariant = _darkTheme ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
+        ApplyTheme(_darkTheme);
         TextViewOptions.Changed += SaveViewMenuOptions;
         Closed += (_, _) => TextViewOptions.Changed -= SaveViewMenuOptions;
         Action<string> textViewGuard = path => { foreach (var pane in SessionPanes) pane.EnsureFolderOptionsOutputWritable(path); };

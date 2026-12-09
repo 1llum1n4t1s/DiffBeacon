@@ -25,7 +25,7 @@ internal sealed class FolderColumnsDialog : Window
 
     private sealed record Row(FolderColumn Column, Border Host, CheckBox Box);
 
-    private static readonly IBrush SelectedBrush = new SolidColorBrush(Color.FromRgb(204, 232, 255));
+    private static readonly IBrush SelectedBrush = WinMergeColors.SelectionLow;
     private readonly FolderColumnInfo[] _catalog;
     private readonly FolderColumn[] _defaults;
     private readonly StackPanel _list = new() { Name = "FolderColumnsList" };
@@ -59,7 +59,7 @@ internal sealed class FolderColumnsDialog : Window
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 12, 12, 0) };
         var listHost = new Border
         {
-            BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1), Background = Brushes.White, Margin = new Thickness(0, 0, 12, 0),
+            BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1), Background = WinMergeColors.Surface, Margin = new Thickness(0, 0, 12, 0),
             Child = new ScrollViewer { Content = _list, Height = 300 },
         };
         body.Children.Add(listHost); Grid.SetColumn(buttons, 1); body.Children.Add(buttons);

@@ -142,7 +142,7 @@ public sealed partial class ComparisonPane
         // 本家は現在行を青く塗らず、選択中の差分ブロックだけを赤系で示す。一覧の選択色は淡い灰色に抑える。
         foreach (var key in new[] { "SystemControlHighlightListAccentLowBrush", "SystemControlHighlightListAccentMediumBrush",
                      "SystemControlHighlightListAccentHighBrush", "SystemControlHighlightListLowBrush", "SystemControlHighlightListMediumBrush" })
-            DiffList.Resources[key] = new SolidColorBrush(Color.FromArgb(40, 0, 0, 0));
+            DiffList.Resources[key] = WinMergeColors.ListSelectionTint;
         _locationPane.RowRequested += ScrollDiffListToRow;
         if (_owner is MainWindow window) _locationPane.MoveCursorOnClick = window.MoveCursorOnClick;
         _locationPane.ContextMenu = BuildLocationMenu();
