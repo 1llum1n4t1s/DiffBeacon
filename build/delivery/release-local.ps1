@@ -237,6 +237,7 @@ foreach ($plan in $publishPlans) {
             --packTitle $ProductName `
             --packAuthors 'Kagayoi' `
             --mainExe $MainExe `
+            --icon (Join-Path $RepoRoot 'Src\DiffBeacon.App\Assets\icon.ico') `
             --runtime $plan.Runtime `
             --packDir $plan.PackDir `
             --outputDir $ArtifactsDir `

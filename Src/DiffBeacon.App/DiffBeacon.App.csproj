@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>DiffBeacon</AssemblyName>
     <PublishAot>true</PublishAot>
+    <ApplicationIcon Condition="$([MSBuild]::IsOSPlatform('Windows'))">Assets/icon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RuntimeIdentifiers>win-x64;win-arm64;osx-x64;osx-arm64;linux-x64</RuntimeIdentifiers>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
@@ -41,6 +42,8 @@
     <EmbeddedResource Include="../res/lfile.ico;../res/mfile.ico;../res/rfile.ico;../res/lmissing.ico;../res/mmissing.ico;../res/rmissing.ico;../res/notequalfile.ico;../res/equalfile.ico;../res/fileunknown.ico;../res/lfolder.ico;../res/mfolder.ico;../res/rfolder.ico;../res/lmissingfolder.ico;../res/mmissingfolder.ico;../res/rmissingfolder.ico;../res/fileskip.ico;../res/folderskip.ico;../res/notequalfolder.ico;../res/equalfolder.ico;../res/folder.ico;../res/error.ico" LogicalName="DiffBeacon.FolderIcons.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- アプリのアイコン。ウィンドウ用の png を埋め込み、macOS の .app 用の icns は BuildTool が Resources へ置く。 -->
+    <EmbeddedResource Include="Assets/icon.png" LogicalName="DiffBeacon.AppIcon.png" />
     <Content Include="../../Translations/WinMerge/*.po" Link="Translations\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

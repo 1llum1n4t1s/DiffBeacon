@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -31,8 +32,12 @@ public sealed class BeaconApplication : Application
     public override void OnFrameworkInitializationCompleted()
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
             desktop.MainWindow = new MainWindow(Program.Arguments, ImageApplicationOptionsStore.ForDesktop(), FolderApplicationOptionsStore.ForDesktop(),
                 TableApplicationOptionsStore.ForDesktop(), FolderColumnOptionsStore.ForDesktop(), TextViewOptionsStore.ForDesktop());
+            using var icon = typeof(BeaconApplication).Assembly.GetManifestResourceStream("DiffBeacon.AppIcon.png");
+            if (icon is not null) desktop.MainWindow.Icon = new WindowIcon(icon);
+        }
         base.OnFrameworkInitializationCompleted();
     }
 }
