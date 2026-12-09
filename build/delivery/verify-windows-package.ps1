@@ -145,13 +145,13 @@ try {
         $portableExecutablePath = Assert-SafePath (Join-Path $portableDir 'current\DiffBeacon.exe') $portableDir
         $portableExecutable = Get-Item -LiteralPath $portableExecutablePath
         $launcherPath = Assert-SafePath (Join-Path $portableDir 'DiffBeacon.exe') $portableDir
-        $launcher = Get-SignedExecutable $launcherPath '014C'
-        if ($launcher.Machine -ne '014C' -or ($launcher.ProductVersion -split '\+')[0] -notin @($Version, "$Version.0")) {
+        $launcher = Get-SignedExecutable $launcherPath $machine
+        if ($launcher.Machine -ne $machine -or ($launcher.ProductVersion -split '\+')[0] -notin @($Version, "$Version.0")) {
             throw "Portable launcherの版/PE machineが不一致です: $launcherPath"
         }
         $updaterPath = Assert-SafePath (Join-Path $portableDir 'Update.exe') $portableDir
-        $updater = Get-SignedExecutable $updaterPath '014C'
-        if ($updater.Machine -ne '014C') { throw "Portable updaterのPE machineが不一致です: $updaterPath" }
+        $updater = Get-SignedExecutable $updaterPath $machine
+        if ($updater.Machine -ne $machine) { throw "Portable updaterのPE machineが不一致です: $updaterPath" }
         $payloads = @()
         foreach ($exe in @($packageExecutables[0], $portableExecutable)) {
             # 配布物へ入れてはいけない署名前の記録と pdb が混ざっていないことを確かめる。
