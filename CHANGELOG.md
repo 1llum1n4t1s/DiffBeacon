@@ -7,6 +7,10 @@ DiffBeacon の独自の版は 1.0.0 から始まります。リポジトリ内�
 
 ## [Unreleased]
 
+### Changed
+
+- アプリのアイコンを透過ガラス調の意匠に作り直しました（exe・ウィンドウ・Setup.exe・macOS の .app）。
+
 ## [1.0.1] - 2026-12-09
 
 ### Added
