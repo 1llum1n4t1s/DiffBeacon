@@ -110,11 +110,11 @@ $env:IlcUseEnvironmentalTools = 'true'
 
 発行物は 指定した`$runRoot/publish/<RID>`（省略時もローカル正本設定があれば正本workroot配下の一意run。設定のないCI/macOS/別利用者は外部Temp配下） に生成する。Windowsで発行先のRID directoryが既にある場合、上記switchで所有者の静止・混在なしを確認しても自動削除せず、正本workroot配下のpublish-cleanupへpaths JSON・予定結果path・正規CMDコマンドを記録して発行を停止する。呼出側がインストール済みPrunletをshell=cmd.exe, login=falseで直接実行し、結果と元パス不在を確認してから同じ起動をやり直す。未使用OutputRootへ切り替えれば旧発行物を保持したまま進められる。出力設定だけの確認には-CheckOutputOnlyを指定でき、実buildは行わない。macOSは従来の同OS清掃経路を使う。発行物の起動検査は `tests/DiffBeacon.LaunchTests` が行い、実行ファイルのパスは BuildTool の `manifest-executable` で得る（[実行コマンド](agents/work-root-commands.md)）。
 
-macOS の成果物は `DiffBeacon.app` と、実行権限を保持する `DiffBeacon.app.tar.gz`。GitHub artifact をダウンロードした場合は tar を展開して起動する。署名・公証・配布はこのスクリプトの工程に含めない。
+macOS の成果物は `DiffBeacon.app` と、実行権限を保持する `DiffBeacon.app.tar.gz`。GitHub artifact をダウンロードした場合は tar を展開して起動する。署名・公証・配布はこのスクリプトの工程に含めない（配布は版タグの push で `release.yml` が行う。[リリース手順](agents/release-process.md)）。
 
 ## CI
 
-`.github/workflows/main.yml` は検証専用で、Windows x64 / ARM64（GitHubホスト）と macOS ARM64（GitHubホストの`macos-15`）上で Native AOT 発行、Core／Providers のテスト、発行物への起動検査（LaunchTests）を行う。作業ブランチへのpushはwin-x64だけ、mainへのpush・PR・手動実行・毎週日曜18:00 UTCの定期実行は全構成で、同じrefの古いrunは新しいpushで打ち切る。文書（トップ階層の`*.md`、`Docs/`、`Src/DiffBeacon.*`配下の`*.md`）と、`Src/DiffBeacon.*`以外の`Src/`・`Translations/`だけの変更では起動しない。fixtureのREADMEは対象から除外しない。発行物は全構成のrunだけ保存する。配布物はWindowsをこのPCで署名付きビルドし、macOSは自前Macでビルドするため、CIの発行物は配布に使わない。CodeQL は mainとPRの製品コード変更、手動実行、週1回の定期実行で C# の手動ビルドを解析する。ローカル結果と GitHub 上の実行結果は区別し、CI の完了は実際の run を確認する。
+`.github/workflows/main.yml` は検証専用で、Windows x64 / ARM64（GitHubホスト）と macOS ARM64（GitHubホストの`macos-15`）上で Native AOT 発行、Core／Providers のテスト、発行物への起動検査（LaunchTests）を行う。作業ブランチへのpushはwin-x64だけ、mainへのpush・PR・手動実行・毎週日曜18:00 UTCの定期実行は全構成で、同じrefの古いrunは新しいpushで打ち切る。文書（トップ階層の`*.md`、`Docs/`、`Src/DiffBeacon.*`配下の`*.md`）と、`Src/DiffBeacon.*`以外の`Src/`・`Translations/`だけの変更では起動しない。fixtureのREADMEは対象から除外しない。発行物は全構成のrunだけ保存する。配布は版タグの push で `release.yml` が行い（[リリース手順](agents/release-process.md)）、このCIの発行物は配布に使わない。CodeQL は mainとPRの製品コード変更、手動実行、週1回の定期実行で C# の手動ビルドを解析する。ローカル結果と GitHub 上の実行結果は区別し、CI の完了は実際の run を確認する。
 
 機能の対応状況と保留事項は [MIGRATION.md](MIGRATION.md) を参照する。
 

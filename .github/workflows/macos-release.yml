@@ -1,0 +1,98 @@
+name: macOS release
+
+# 起動は workflow_dispatch だけ。配信では release-all.ps1 が、リリースタグを指定して
+# `gh workflow run macos-release.yml --ref v<版>` で起動し、完了を待つ。
+# 結果は同じタグの commit (head_sha) に紐づく run として照合される。
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diffbeacon-macos-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    outputs:
+      artifact-attempt: ${{ steps.artifact-attempt.outputs['attempt'] }}
+    # 公開リポジトリなので GitHub 提供の Apple Silicon ランナーを使う。
+    # 署名・公証の証明書とパスワードは Secrets から一時キーチェーンへ取り込む方式
+    # （build/delivery/build-macos-arm64.sh）なので、ランナーの種類に依存しない。
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: 外部作業先を設定
+        run: echo "DIFFBEACON_WORK_ROOT=$RUNNER_TEMP/Codex/DiffBeacon/release-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+      # actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: R2 transfer mock checks
+        shell: pwsh
+        run: ./tests/R2Transfer/Run.ps1 -WorkRoot (Join-Path $env:RUNNER_TEMP 'diffbeacon-r2-transfer')
+      - name: Apple Silicon runner を確認
+        run: test "$(uname -m)" = arm64
+      # actions/setup-dotnet@v6.1.0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - name: Native AOT 発行・署名・公証・更新適用検証
+        env:
+          APPLE_CERT_APP_P12_BASE64: ${{ secrets.APPLE_CERT_APP_P12_BASE64 }}
+          APPLE_CERT_INSTALLER_P12_BASE64: ${{ secrets.APPLE_CERT_INSTALLER_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_SIGN_APP_IDENTITY: ${{ secrets.APPLE_SIGN_APP_IDENTITY }}
+          APPLE_SIGN_INSTALL_IDENTITY: ${{ secrets.APPLE_SIGN_INSTALL_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: bash build/delivery/build-macos-arm64.sh
+      # 配信は署名済み artifact の検証後に既存の R2 配布経路で行う。
+      - name: 配布物を保存
+        shell: pwsh
+        env:
+          R2_ARTIFACT_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ARTIFACT_BUCKET: ${{ vars.R2_ARTIFACT_BUCKET }}
+          R2_ARTIFACT_ACCESS_KEY_ID: ${{ secrets.R2_ARTIFACT_ACCESS_KEY_ID }}
+          R2_ARTIFACT_SECRET_ACCESS_KEY: ${{ secrets.R2_ARTIFACT_SECRET_ACCESS_KEY }}
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
+          . ./build/delivery/R2Artifact.Common.ps1
+          Publish-R2Artifact -AccountId $env:R2_ARTIFACT_ACCOUNT_ID -Bucket $env:R2_ARTIFACT_BUCKET -AccessKeyId $env:R2_ARTIFACT_ACCESS_KEY_ID -SecretAccessKey $env:R2_ARTIFACT_SECRET_ACCESS_KEY -Name 'velopack.osx-arm64' -Path '${{ env.DIFFBEACON_WORK_ROOT }}/packages/*' | Out-Null
+        working-directory: ${{ github.workspace }}
+      - name: 検証記録を保存
+        if: ${{ github.event_name != 'pull_request' && (always()) }}
+        shell: pwsh
+        env:
+          R2_ARTIFACT_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ARTIFACT_BUCKET: ${{ vars.R2_ARTIFACT_BUCKET }}
+          R2_ARTIFACT_ACCESS_KEY_ID: ${{ secrets.R2_ARTIFACT_ACCESS_KEY_ID }}
+          R2_ARTIFACT_SECRET_ACCESS_KEY: ${{ secrets.R2_ARTIFACT_SECRET_ACCESS_KEY }}
+        run: |
+          . ./build/delivery/R2Artifact.Common.ps1
+          $candidates = @('${{ env.DIFFBEACON_WORK_ROOT }}/verification/update-apply/', '${{ env.DIFFBEACON_WORK_ROOT }}/verification/notarization/', '${{ env.DIFFBEACON_WORK_ROOT }}/verification/SHA256SUMS', '${{ env.DIFFBEACON_WORK_ROOT }}/verification/distribution.json')
+          $diagnostics = @(foreach ($path in $candidates) {
+            if (Test-Path -LiteralPath $path -PathType Leaf) {
+              if ((Get-Item -LiteralPath $path).Length -gt 0) { $path }
+            } elseif (Test-Path -LiteralPath $path -PathType Container) {
+              if (@(Get-ChildItem -LiteralPath $path -File -Recurse -Force).Count -gt 0) { $path }
+            }
+          })
+          if ($diagnostics.Count -gt 0) {
+            Publish-R2Artifact -AccountId $env:R2_ARTIFACT_ACCOUNT_ID -Bucket $env:R2_ARTIFACT_BUCKET -AccessKeyId $env:R2_ARTIFACT_ACCESS_KEY_ID -SecretAccessKey $env:R2_ARTIFACT_SECRET_ACCESS_KEY -Name 'verification.osx-arm64' -Path $diagnostics | Out-Null
+          } else {
+            Write-Warning 'No diagnostic files were produced; the original job result is preserved.'
+          }
+        working-directory: ${{ github.workspace }}
+      - name: Record artifact producer attempt
+        id: artifact-attempt
+        if: ${{ github.event_name != 'pull_request' }}
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          printf 'attempt=%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"

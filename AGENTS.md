@@ -29,6 +29,7 @@
 - 実行コマンド・作業root: [work-root-commands](Docs/agents/work-root-commands.md)
 - 成果物の容量管理: [disk-usage](Docs/agents/disk-usage.md)
 - ビルド設定・不変条件: [build-constraints](Docs/agents/build-constraints.md)
+- 版タグ配信・リリース: [release-process](Docs/agents/release-process.md)
 - GNU 行算法: [gnu-line-diff](Docs/agents/gnu-line-diff.md)
 - 行内差分: [word-diff](Docs/agents/word-diff.md)
 - 表: [table-pipeline](Docs/agents/table-pipeline.md)

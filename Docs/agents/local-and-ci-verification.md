@@ -15,4 +15,4 @@ UIには自動の描画検証がない。UI変更では実アプリを起動し�
 
 - 回帰検証は Core／Providers のテストに追加する。想定する失敗と期待結果を先に整理し、固定入力は `tests/Fixtures`（[概要](../../tests/Fixtures/README.md)）、共通補助は `tests/Shared` を使う。実アプリを別プロセスで呼ぶ検査は LaunchTests に追加し、実行ファイルは環境変数 `DIFFBEACON_APP` で指定する（未指定のローカル実行はskip、CIでは失敗）。
 - Native AOT に影響する変更は対象と同じ OS で `./build/Dev.ps1 -WorkDirectory <run> -Tool publish -ToolArguments @('-Rid', '<RID>')` を実行する。対応 RID は `win-x64`、`win-arm64`、`osx-x64`、`osx-arm64`。生成先に手作業のファイルを置かない。Windowsの既存発行先は自動削除されず、paths JSONと正規CMDコマンドを準備して停止する。呼出側がPrunletをCMD直接で実行し元パス不在を確認してから再実行するか、未使用の `-OutputRoot <正本配下の一意run>/publish` で旧発行物を保持する。`-OwnerAttestsQuiescentAndNoMixedWork` は利用中プロセスと他作業の混在がないことを確認してから付ける（[発行手順](../../Docs/DEVELOPMENT.md)）。
-- CI は検証専用で、`.github/workflows/main.yml` の3構成で Core／Providers のテスト・AOT 発行・LaunchTests、`codeql-analysis.yml` でmainとPRのC# 解析を行う。CIの発行物は配布に使わない。`artifacts/` と `bin/`・`obj/` は Git に登録しない。
+- CI は検証専用で、`.github/workflows/main.yml` の3構成で Core／Providers のテスト・AOT 発行・LaunchTests、`codeql-analysis.yml` でmainとPRのC# 解析を行う。配布は版タグの push で `release.yml` が行い（[リリース手順](release-process.md)）、`main.yml` の発行物は配布に使わない。`artifacts/` と `bin/`・`obj/` は Git に登録しない。

@@ -1,7 +1,7 @@
 name: .NET CI
 
-# 検証専用のCI。配布物はWindowsをこのPCで署名付きビルドし、macOSは自前Macでビルドするため、
-# CIの発行物は配布に使わない。作業ブランチへのpushはwin-x64だけで素早く確認し、
+# 検証専用のCI。配布は版タグのpushで release.yml が行う（Docs/agents/release-process.md）ため、
+# このCIの発行物は配布に使わない。作業ブランチへのpushはwin-x64だけで素早く確認し、
 # 全構成（win-arm64・osx-arm64を含む）はmainへのpush、PR、手動実行、週1回の定期実行で回す。
 #
 # 各構成で、Core・Providersの単体テストと、Native AOTで発行したアプリへの起動検査（LaunchTests）を流す。
