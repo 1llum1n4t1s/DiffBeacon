@@ -561,15 +561,15 @@ UNCの親ディレクトリで属性cacheが自身のtemp作成後も古い日�
 
 `RegexReplace(source, pattern, replacement)`をfolder-property evaluatorへ移植した。ちょうど3引数をsource→pattern→replacementの順に一度ずつ評価し、pattern／replacementの型を検査する。sourceはscalarまたは一階層のArrayへ適用し、nested値はnativeと同じ文字列化を行う。既存の`LineTransformRegex` backendを共有し、全置換、replacement token、zero-width、Unicode、case指定を処理する。folder側は65,536共有予算と100ms timeoutを適用し、不正source／patternはNone、未参加capture・未対応grammar・上限超過は明示失敗とする。
 
-固定[Regex原典](../tests/Fixtures/LineTransformRegex/README.md)107 IDを分類し、公開可能74本文（50 String／17 None／6 Array／1本文例外、NUL3件）を二者／三者の148投影へ照合した。除外33件はoptimizer14／typed Regex4／raw FF・FE byte binding3／null args1／arity5／Throw6であり、native optimizerやtyped Regexまで移植したとは扱わない。C3 replacementは最初の実match後だけbyte-preserving経路へ通し、raw-invalid replacementの適用はpatternが空・通常literal・escaped regexp punctuationと確認できる場合に限る。一般のraw patternやlookbehind互換は主張しない。`RegexReplace('aba','a',Substr('é',0,1))`のC3 62 C3はnative FF 62 FF結果と共通`regexSubst`／Poco再探索位置から導いたsource-derived期待値で、新しいC3 native採取ではない。
+固定Regex原典107 IDを分類し、公開可能74本文（50 String／17 None／6 Array／1本文例外、NUL3件）を二者／三者の148投影へ照合した。除外33件はoptimizer14／typed Regex4／raw FF・FE byte binding3／null args1／arity5／Throw6であり、native optimizerやtyped Regexまで移植したとは扱わない。C3 replacementは最初の実match後だけbyte-preserving経路へ通し、raw-invalid replacementの適用はpatternが空・通常literal・escaped regexp punctuationと確認できる場合に限る。一般のraw patternやlookbehind互換は主張しない。`RegexReplace('aba','a',Substr('é',0,1))`のC3 62 C3はnative FF 62 FF結果と共通`regexSubst`／Poco再探索位置から導いたsource-derived期待値で、新しいC3 native採取ではない。
 
 Windows x64 Releaseの`--folder-properties-only`は6,651 command・21,963成功／0失敗／2環境skip。RegexReplace独立readerは278 command、148投影、期待エラー48件、入力保持295件を照合した。`--line-transform-regex-only`は359 command・1,056成功／0失敗／0 skip。skipはmacOS実FIFO検査とWindows filesystemのcase-sensitive別名検査。全体E2E・UI自己検証・Native AOT・macOSはこの時点のRegexReplace専用記録では未検証で、限定実行を代替扱いしない。
 
 ## フォルダー `.flt` の `RegexFind`／`RegexExtract`（2026-10-20、Windows x64 Release限定E2E済み）
 
-`RegexFind(source,pattern[,group[,occurrence]])` と `RegexExtract` をWinMerge `.flt` folder-property evaluatorへ移植した。固定原典は[FolderReplaceOracle](../tests/Fixtures/FolderReplaceOracle/README.md)の`FilterExpressionNodes.cpp:3033–3104,3148–3218,3826–3827`。2～4引数をsource→pattern→group→occurrenceの順に一度ずつ評価し、Int64 guard、guard後のString pattern判定、浅いArrayとNoneを保つ。Findはcapture開始位置のUTF-8 byte offset、ExtractはcaptureのStringを返し、共通の有限時間Regex本体・65,536 work／生成量予算・診断を再利用する。
+`RegexFind(source,pattern[,group[,occurrence]])` と `RegexExtract` をWinMerge `.flt` folder-property evaluatorへ移植した。固定原典はFolderReplaceOracleの`FilterExpressionNodes.cpp:3033–3104,3148–3218,3826–3827`。2～4引数をsource→pattern→group→occurrenceの順に一度ずつ評価し、Int64 guard、guard後のString pattern判定、浅いArrayとNoneを保つ。Findはcapture開始位置のUTF-8 byte offset、ExtractはcaptureのStringを返し、共通の有限時間Regex本体・65,536 work／生成量予算・診断を再利用する。
 
-固定[Regex原典](../tests/Fixtures/LineTransformRegex/README.md)の各122ケースから各94公開本文を選び、各52成功・33 None・4 Array・5評価例外と28除外を保持した。二者／三者376投影、source等の評価順、zero-widthのbyte進行、timeout／予算、rowと全側metadataを検査する。readerはgoldenから型付き期待式を独立再生成し、stdout／stderr／終了コードと入力／filter SHAを照合する。複数row間の走査順、native例外本文との完全一致、`--folder`に指定のない永続出力先の保護は資格化していない。
+固定Regex原典の各122ケースから各94公開本文を選び、各52成功・33 None・4 Array・5評価例外と28除外を保持した。二者／三者376投影、source等の評価順、zero-widthのbyte進行、timeout／予算、rowと全側metadataを検査する。readerはgoldenから型付き期待式を独立再生成し、stdout／stderr／終了コードと入力／filter SHAを照合する。複数row間の走査順、native例外本文との完全一致、`--folder`に指定のない永続出力先の保護は資格化していない。
 
 Windows x64 Releaseの`--folder-properties-only`は20,663 assertions成功／0失敗／2 platform skips、6,373 command。各関数の独立readerは332 command・188投影・期待エラー60（Find）／62（Extract）・保持確認349件を照合した。skipはmacOS FIFOとcase-sensitiveな別名ファイル検査。`--line-transform-regex-only`は359 command・1,056 assertion成功／0失敗／0 skip、Release buildは警告0／エラー0。共有予算の残量を使ったpattern準備の102／104文字境界と単独104文字の通過も実測した。
 
@@ -581,7 +581,7 @@ Windows x64 Releaseの`--folder-properties-only`は20,663 assertions成功／0�
 
 LineTransformRegexの準備／翻訳／探索本体を共有するため、同ファイル内に内部work contextと予算relayを設けた。既存LineTransform Contextの呼出し元・RegexPatternの型identityを保ち、元のwork／生成量・CancellationTokenをそのまま委譲する。既存100msとUnicode境界・診断を維持し、Folderだけは同predicateの65,536予算へworkと生成量を課金する。Native filter外側の例外→false回復は採用しない。
 
-固定 [Regex原典](../tests/Fixtures/LineTransformRegex/README.md) のreaderを `--verify --git` で再実行し、432観測（RegexCount 81）・57原本／40抽出／97ZIP entryを照合した。golden SHA-256は `3e4dbfa2e88eace81f62bc41ae2d8eb58bff6f2a7c98dfd224ec708241a708f7`。公開本文候補59件（44 Int64／9 None／4 Array／2例外）とnative-only 22件を明示する。原典例外の `bad offset into UTF string` はmanaged継続byte診断との評価段階を照合し、本文一致とはしない。
+固定 Regex原典 のreaderを `--verify --git` で再実行し、432観測（RegexCount 81）・57原本／40抽出／97ZIP entryを照合した。golden SHA-256は `3e4dbfa2e88eace81f62bc41ae2d8eb58bff6f2a7c98dfd224ec708241a708f7`。公開本文候補59件（44 Int64／9 None／4 Array／2例外）とnative-only 22件を明示する。原典例外の `bad offset into UTF string` はmanaged継続byte診断との評価段階を照合し、本文一致とはしない。
 
 Windows x64 Releaseの `--folder-properties-only` は17,565 assertions成功／0失敗／2 platform skips。RegexCount専用readerはWindows 220 command・二者／三者118公開投影・期待エラー46件・入力等237件の保持を照合した。row内の評価順と呼出し回数は資格化したが、複数row間の走査順・native外側例外からの回復・取消注入は資格化していない。2 skipsはmacOS FIFO検査とcase-sensitiveな別名を区別できないWindows file systemでの検査。別実行の `--line-transform-regex-only` は359 command・1,056 assertions成功／0失敗／0 skip。Release再buildは警告0／エラー0。readerはケース／goldenから型付き期待式を再生成し、rowと実在側集合・streams／終了コード・入力／filterのSHAを検査する。`--folder` の失敗時には空stdout／部分JSONなしを要求し、指定のない永続出力先の保護は主張しない。
 
@@ -593,7 +593,7 @@ PCRE全構文、typed Regex、NUL／raw native入力自体、optimizer、Date／
 
 Coreのログ環境は既存APIの末尾optional引数に追加した。CLIの直接filter読込みと保護対象filterのbytes読込みは既存StandardError logger、GUIのfilter読込み／旧式読込みは既存Trace loggerへ接続する。日時値のログ文字列化には既存Timestamp serializerと注入環境を使い、既存の他関数からの文字列化経路は維持する。共有評価予算の拒否やsink例外は伝播し、未完成の外側イベントを公開しない。
 
-固定 [LineTransformLogging原典](../tests/Fixtures/LineTransformLogging/README.md) の独立readerは35ケース・別nativeプロセス2回を照合した。関数登録表のmin1に合わない直接本文zero-args 2件と、既存managed directive文法との差を含む5件をnative-onlyとして区別する。実フォルダーE2Eは二者／三者の110命令で、25成功本文×2＝50投影、3途中例外本文のイベントをmanaged予算拒否で検査する6投影、arity／lazy／metadata／欠損側／ルール境界を確認した。型付き結果はstrict AllEqualを通る公開predicateで照合する。複数rowでは名前別のイベントと反対の採否を要求し、期待row path／非null側集合をC#と独立Pythonで完全照合する。row間の走査順は固定せず、件数と重複を保つevent行配列で比較し、本文内の引数／入れ子順は厳密に守る。
+固定 LineTransformLogging原典 の独立readerは35ケース・別nativeプロセス2回を照合した。関数登録表のmin1に合わない直接本文zero-args 2件と、既存managed directive文法との差を含む5件をnative-onlyとして区別する。実フォルダーE2Eは二者／三者の110命令で、25成功本文×2＝50投影、3途中例外本文のイベントをmanaged予算拒否で検査する6投影、arity／lazy／metadata／欠損側／ルール境界を確認した。型付き結果はstrict AllEqualを通る公開predicateで照合する。複数rowでは名前別のイベントと反対の採否を要求し、期待row path／非null側集合をC#と独立Pythonで完全照合する。row間の走査順は固定せず、件数と重複を保つevent行配列で比較し、本文内の引数／入れ子順は厳密に守る。
 
 Windows managed実測runは `<作業フォルダー>\DiffBeacon\folder-logging-20261020-impl01`。Release明示Rebuildは `--no-restore` で警告0・エラー0、限定 `--folder-properties-only` は5,489命令・16,772合格・0失敗・環境依存skip 2件（16,774 assertions）で終了0。`e2e-r2/assertions.json`、runner summary、logging reader結果、129入力／filter／既存sentinelのSHA、5 lockfilesのSHA／長さ／属性／更新時刻の不変、RebuildからE2Eまでの担当ファイルhash不変を記録した。初回の5失敗はInt64投影に付けたサイズ単位接尾辞とrow間順序の検査前提を修正して解消し、原典goldenと製品処理は合わせ込んでいない。
 
@@ -659,7 +659,7 @@ Windows x64 Release buildは警告0／エラー0、修正後の限定 `--folder-
 
 引数は一度評価し、Noneを保持する。その他は既存NativeString→NativeUtf16、直下Arrayだけのmap、nested arrayの文字列化を使う。array slot・文字列化・復号・変換結果は共有65,536予算で検査し、property・side／全側metadata・folder contextとnative数値literalの依存を伝播する。実変換時にCore環境が無ければ既存LineTransform式と同じ明示環境要求で拒否する。None／空Arrayはcallbackを呼ばず、環境例外をNoneへ隠さない。これらの注入境界はsource契約として照合し、App環境を必ず注入する公開CLIの実測と区別する。
 
-固定[FolderWidthOracle](../tests/Fixtures/FolderWidthOracle/README.md)の309件＝174公開候補＋135 native-onlyを正本にする。公開候補のtyped result/itemsを二者／三者へ全投影し、native-onlyのraw bytes／NUL／内部型／非有限値／throw／arity／API不正flagは別証拠として理由を保持する。追加aliasは存在せず、parserの大文字小文字と誤alias拒否は公開E2Eで確認する。全Unicode／locale・XP fallback・API第2呼出だけの失敗・macOS同値性や専用GUIの実測を意味しない。
+固定FolderWidthOracleの309件＝174公開候補＋135 native-onlyを正本にする。公開候補のtyped result/itemsを二者／三者へ全投影し、native-onlyのraw bytes／NUL／内部型／非有限値／throw／arity／API不正flagは別証拠として理由を保持する。追加aliasは存在せず、parserの大文字小文字と誤alias拒否は公開E2Eで確認する。全Unicode／locale・XP fallback・API第2呼出だけの失敗・macOS同値性や専用GUIの実測を意味しない。
 
 Windows x64 Release buildは警告0／エラー0、限定`--folder-properties-only`は**13,546成功／0失敗／2環境skip、4,491命令・13,548 assertion**。Width追加564命令・1,625チェック（専用569、命令共通1,056）がすべて成功した。174固定行×二者／三者の348投影、metadata・欠落側・Prop・Folder／FullPath、直接double、arity・誤alias拒否、一度評価と共有予算の対照、入力SHA保持を確認した。両native raw captureの独立readerは309件・8改変拒否・直接Windows API 261値・`actualVerified=true`で合格した。
 
@@ -671,7 +671,7 @@ Windows x64 Release buildは警告0／エラー0、限定`--folder-properties-on
 
 形式解決後にvalueを一度評価する。Noneを保ち、直下arrayだけを変換し、nested arrayと他の型は既存native形式で文字列化する。valueとform双方のproperty・side／全側metadata・folder contextとnative数値literalの依存を伝播する。既存casingの固定Poco UTF8→UTF16処理をprivate helperへ共通化し、共有予算への課金を維持した。array slot・文字列化・復号・正規化結果を同じ65,536作業予算で検査し、環境例外や予算超過をNoneへ置き換えない。
 
-Appの既存`.flt`環境注入を使い、Windowsでは既存`NormalizeString`実装を呼ぶ。OS API失敗時の変換前UTF16文字列の保持も既存実装に従う。Coreの環境省略時はmanaged `string.Normalize`を使い、その例外を伝播する。固定[FolderNormalizeOracle](../tests/Fixtures/FolderNormalizeOracle/README.md)178件のうち95件をgoldenのtyped result/itemsから厳密な`AllEqual(Array(NormalizeUnicode(args), expected))`へ投影し、83件は固定fixtureのnative-only区分として理由を保持する。公開CLIの共有予算対照とnative throw traceを別証拠として扱う。全Unicode／他OSの同一結果、Poco Timestamp・XP fallback・任意raw bindingの公開検証は意味しない。
+Appの既存`.flt`環境注入を使い、Windowsでは既存`NormalizeString`実装を呼ぶ。OS API失敗時の変換前UTF16文字列の保持も既存実装に従う。Coreの環境省略時はmanaged `string.Normalize`を使い、その例外を伝播する。固定FolderNormalizeOracle178件のうち95件をgoldenのtyped result/itemsから厳密な`AllEqual(Array(NormalizeUnicode(args), expected))`へ投影し、83件は固定fixtureのnative-only区分として理由を保持する。公開CLIの共有予算対照とnative throw traceを別証拠として扱う。全Unicode／他OSの同一結果、Poco Timestamp・XP fallback・任意raw bindingの公開検証は意味しない。
 
 Windows x64 Release buildは警告0／エラー0、限定`--folder-properties-only`は**11,921成功／0失敗／2環境skip、3,927 CLI命令・11,923 assertion**。追加246命令・724チェックがすべて成功した。95固定行の二者／三者全投影に加え、形式とvalue双方のmetadata・欠落側・Prop・FullPath、厳密arity、形式先行／一度評価の公開予算対照、予算拒否時stdout空と入力SHA保持を確認した。2つの固定native raw captureは178件・8改変拒否確認・`actualVerified=true`を独立readerで再確認した。
 
@@ -683,7 +683,7 @@ Windows x64 Release buildは警告0／エラー0、限定`--folder-properties-on
 
 WindowsのCLI・GUI・workspace復元は既存`ILineTransformStringEnvironment`の`LCMapStringEx`経路を注入する。Coreの`Load`／`ParseBytes`／`Parse`／`ParseExpression`は任意の環境を受け取り、省略時は現在カルチャの`TextInfo`を使う。注入環境の例外はNoneやfalseに置き換えない。既存のWindows API失敗時の原文返却契約は維持する。legacy glob maskの合成規則は変更しない。
 
-[固定native oracle](../tests/Fixtures/FolderCasingOracle/README.md)は70件で、Windows ja-JP環境の独立した2回のMSVC buildと独立readerを照合した。大小文字関数のUTF8境界だけは固定Poco `UnicodeConverter`／`TextIterator`と同じ単位幅を使い、不正な単位をU+FFFFへ変換する。NULは明示長で保持する。Substrが保持するraw bytes、比較・検索・Trim等の他observerは変更しない。全locale／全Unicode／他OSとの同一結果、任意のnative内部型／raw bytes／注入throwの公開表現、XP fallbackやPoco Timestampの追加原典採取を意味しない。
+固定native oracleは70件で、Windows ja-JP環境の独立した2回のMSVC buildと独立readerを照合した。大小文字関数のUTF8境界だけは固定Poco `UnicodeConverter`／`TextIterator`と同じ単位幅を使い、不正な単位をU+FFFFへ変換する。NULは明示長で保持する。Substrが保持するraw bytes、比較・検索・Trim等の他observerは変更しない。全locale／全Unicode／他OSとの同一結果、任意のnative内部型／raw bytes／注入throwの公開表現、XP fallbackやPoco Timestampの追加原典採取を意味しない。
 
 Windows x64 Release solution buildは警告0／エラー0、実Python絶対パスを指定した`--folder-properties-only`は**11,197成功／0失敗／2環境skip、3,681 CLI命令・11,199 assertion**。追加144命令・415チェックはすべて成功し、固定46行を二者／三者へ投影、24行はnative-onlyの理由を`casing-projections.json`へ記録した。20件の独立readerも成功した。skipはmacOS実FIFOとWindowsのcase-sensitive distinct file環境である。5 root lockfileはSHA・size・属性・creation/writeTicksが一致した。
 
@@ -697,7 +697,7 @@ Windows x64 Release solution buildは警告0／エラー0、実Python絶対パ�
 
 内部Stringは同じ値種別のraw UTF-8 bytesになり、文字の途中で切れたsliceを拒否・U+FFFDへ置換しない。AllEqualの厳密等値と比較・順序・検索はbytesを保持する。case-sensitive順序はunsigned byte、case-insensitive比較／rangeは固定PocoのASCII foldとsigned byte順、containsは記録したCRT C localeのunsigned-byte foldを使う。Len／Strlenはstrict decoderではなく原典のlead-byte幅で数え、Trimはspace／tab／CR／LFのbytesだけを除く。数値変換の全消費検査とregexのstrict UTF-8境界はそれぞれ維持し、`like`はPoco TextIteratorのinvalid token `-1`と既存の固定Unicode lower表を使う。行変換側の既存lower課金経路は変更していない。
 
-固定WinMerge commit `6780924ba35f7f55af0f6f14dd302561175830a6`の[Substr境界](../tests/Fixtures/FolderSubstrOracle/boundaries.md)、[byte observer](../tests/Fixtures/FolderStringByteObserversOracle/boundaries.md)、[consumer](../tests/Fixtures/FolderStringByteObserversOracle/consumers/boundaries.md)、[Glob](../tests/Fixtures/FolderStringByteObserversOracle/glob/boundaries.md)を正本にする。固定readerの3,292行と親工程の二回ずつのMSVC raw採取照合を、公開parser／CLIの証拠と区別する。公開E2Eは2,088行を二者／三者へ投影し（Substr260、observer989、consumer489、Glob350）、1,204行はnative-only理由をJSONへ保持する。Substr未投影8行はarity3行・注入throw5行である。任意の不正byte binding、`Plus`／直接`ToString`、動的／不正構文regex pattern、全Unicode／全locale／全PCRE機能の移植は意味しない。
+固定WinMerge commit `6780924ba35f7f55af0f6f14dd302561175830a6`のSubstr境界、byte observer、consumer、Globを正本にする。固定readerの3,292行と親工程の二回ずつのMSVC raw採取照合を、公開parser／CLIの証拠と区別する。公開E2Eは2,088行を二者／三者へ投影し（Substr260、observer989、consumer489、Glob350）、1,204行はnative-only理由をJSONへ保持する。Substr未投影8行はarity3行・注入throw5行である。任意の不正byte binding、`Plus`／直接`ToString`、動的／不正構文regex pattern、全Unicode／全locale／全PCRE機能の移植は意味しない。
 
 NULの「公開表現なし」という初期前提は実CLIで反証した。BOM付きUTF-8 filterの引用符内raw `00`は受理され、SubstrのNULと空文字、等値・長さ・検索・Trim等を公開投影に含める。`def: exclude`で`filtered=false`はpredicateの成功を意味する。Release solution buildは警告0／エラー0、最終`--folder-properties-only`は**10,782成功／0失敗／2環境skip、3,537命令・10,784 assertion**で、Substr追加1,106命令・3,305チェックは全成功した。入力SHA、非変更sentinel、構文拒否のstdout空、実際の65,536作業量拒否と不正start時のsource省略を確認した。取消のnative注入traceとscannerの既存検査は区別し、新しい公開取消hookは設けていない。
 
@@ -709,7 +709,7 @@ NULの「公開表現なし」という初期前提は実CLIで反証した。BO
 
 `IsWithin(value, lower, upper)`は3引数固定で両端を含み、境界を並べ替えない。既存InRangeのscalar評価器に上端包含モードを追加し、lower→upper→value評価、辺ごとのInt64／Double昇格、Date／metadataのTimestamp正規化、固定MSVC ABIの文字列順序、浅い値配列mapと共有作業予算を共用する。InRangeの上端除外と行変換のWithinは維持する。
 
-固定原典はWinMerge commit `6780924ba35f7f55af0f6f14dd302561175830a6`の`IsWithinFunc`（2157–2234）、shallow helper、登録3..3とconstructor arity検査である。[FolderIsWithinOracle](../tests/Fixtures/FolderIsWithinOracle/README.md)は159件、golden SHA-256は`015f153b16c156444226763d7525f7187eed922772b995b593819556abd894f6`で、独立readerの固定照合と親工程による二回のMSVC raw evidence照合が成功した。公開CLIでは上端・同値境界の受理をInRangeとの対照で確認し、逆順拒否、混在精度、Timestamp／string、配列・metadata／Prop／FullPath、不正構文と予算拒否を確認する。native typed binding／throw traceと公開CLIの値・filter結果は区別し、投影できない行は理由を記録する。
+固定原典はWinMerge commit `6780924ba35f7f55af0f6f14dd302561175830a6`の`IsWithinFunc`（2157–2234）、shallow helper、登録3..3とconstructor arity検査である。FolderIsWithinOracleは159件、golden SHA-256は`015f153b16c156444226763d7525f7187eed922772b995b593819556abd894f6`で、独立readerの固定照合と親工程による二回のMSVC raw evidence照合が成功した。公開CLIでは上端・同値境界の受理をInRangeとの対照で確認し、逆順拒否、混在精度、Timestamp／string、配列・metadata／Prop／FullPath、不正構文と予算拒否を確認する。native typed binding／throw traceと公開CLIの値・filter結果は区別し、投影できない行は理由を記録する。
 
 Windows x64 Release最終buildは警告0／エラー0、限定`--folder-properties-only`は**7,477成功／0失敗／2環境skip、2,431命令・7,479 assertion**。134固定行を二者／三者の公開CLIへ投影し、25行をnative専用として理由を記録した。IsWithin追加の346命令・1,022チェック（専用352、命令共通670）と、既存を含む15件の独立reader確認がすべて成功した。既存InRangeを同じ実行で継続検証している。
 
@@ -723,7 +723,7 @@ Windows x64 Release最終buildは警告0／エラー0、限定`--folder-properti
 
 文字列は通常のComparisonを使わず、`@cs`でunsigned UTF-8 byte順、`@ci`でASCIIだけをfoldしたMSVC x64 signed-char byte順を使う。`InRange('é','','z')`はcs=false／ci=trueであり、Unicode case foldingを行わない。この順序は固定MSVC ABIへの互換方針であり、他OSのC++ char ABIへ一般化したものではない。全引数のproperty／side metadata／比較contextを継承し、配列確保・UTF-8変換・比較は共有EvaluationBudgetを消費する。
 
-[FolderInRangeOracle](../tests/Fixtures/FolderInRangeOracle/README.md)は固定原典145件で、golden SHA-256は`6cf9d8a007ce311c366c89c71f095255c1d642abde90e21763420dac2340be42`。独立readerの固定golden照合と、親工程で採取・独立照合した二回のMSVC raw evidenceを、公開CLIの投影とは区別する。評価trace・throw注入・constructor arity・直接typed bindingはnative証拠であり、公開CLIへ同じspyを注入した扱いにはしない。公開投影から除いたNUL／Regex／FileContentやDateTime範囲外のTimestamp等は`inrange-projections.json`へ理由を記録する。
+FolderInRangeOracleは固定原典145件で、golden SHA-256は`6cf9d8a007ce311c366c89c71f095255c1d642abde90e21763420dac2340be42`。独立readerの固定golden照合と、親工程で採取・独立照合した二回のMSVC raw evidenceを、公開CLIの投影とは区別する。評価trace・throw注入・constructor arity・直接typed bindingはnative証拠であり、公開CLIへ同じspyを注入した扱いにはしない。公開投影から除いたNUL／Regex／FileContentやDateTime範囲外のTimestamp等は`inrange-projections.json`へ理由を記録する。
 
 Windows x64 Releaseの最終buildは警告0／エラー0、限定`--folder-properties-only`は**6,455成功／0失敗／2環境skip、2,085命令・6,457 assertion**。固定121行を二者／三者の公開CLIへ投影し、24行はnative専用へ区分した。InRange追加の306命令・902チェック（専用312、命令共通590）と、既存を含む14件の独立reader確認がすべて成功した。高bitを値／下限／上限へ置いたcs／ciの順序、65,536共有予算の超過時拒否、入力SHAと既存sentinelの保持を確認した。directory CLIには出力file指定がないため、sentinelは非変更の証拠に限る。
 
@@ -737,7 +737,7 @@ Windows x64 Releaseの最終buildは警告0／エラー0、限定`--folder-prope
 
 `Abs(value)`はちょうど1引数を評価し、Int64／Doubleの型を保って絶対値を返す。配列は直下だけを写し、nested arrayと非数値はNoneとなる。範囲外decimalも拒否する。Int64最小値は固定MSVC原典で観測された最小値のまま保持し、Doubleは符号bitだけを除去する。子のproperty／side metadata／比較contextを継承し、全側共通の値型評価を使う。
 
-[FolderAbsOracle](../tests/Fixtures/FolderAbsOracle/README.md)は固定commitの原典を無変更抽出した41件で、独立readerと保存済み二プロセスのraw evidenceを照合する。golden SHA-256は`960f7b625490c165db774d4b8c3f27f6c89b7b4ab042411dd99f168f8a2ad7e3`。公開CLIでは整数端点・finite・±zero・ToDouble経由のinfinity／NaN・配列・metadata／Prop／FullPath・構文拒否を確認する。符号ゼロのbit、NaN payload、直接typed binding、throw trace、FunctionNode constructorの未対応arityはnative oracle専用の証拠であり、公開parser／optimizerやmanaged評価traceの同等性とは区別する。Int64最小値の結果もC++の移植性保証ではなく、このMSVC原典の観測へ合わせたものである。
+FolderAbsOracleは固定commitの原典を無変更抽出した41件で、独立readerと保存済み二プロセスのraw evidenceを照合する。golden SHA-256は`960f7b625490c165db774d4b8c3f27f6c89b7b4ab042411dd99f168f8a2ad7e3`。公開CLIでは整数端点・finite・±zero・ToDouble経由のinfinity／NaN・配列・metadata／Prop／FullPath・構文拒否を確認する。符号ゼロのbit、NaN payload、直接typed binding、throw trace、FunctionNode constructorの未対応arityはnative oracle専用の証拠であり、公開parser／optimizerやmanaged評価traceの同等性とは区別する。Int64最小値の結果もC++の移植性保証ではなく、このMSVC原典の観測へ合わせたものである。
 
 Release buildは警告0／エラー0、最終`--folder-properties-only`は**5,553成功／0失敗／2環境skip、1,779命令・5,555 assertion**。Abs追加の56命令・155チェック（専用59、命令共通96）、既存を含む13件の独立reader確認もすべて成功した。skipはmacOS実FIFOとWindows case-sensitive filesystemの環境限定である。`Abs(-1.5) == 1.5`は他関数の値型flagへ依存しないpredicateで、通常版の終了1／両行採用に対し、Absの`UsesAllSideMetadata`だけfalseにした変異版が終了0／両行除外となることを別processで確認した。元コードはbytes／SHA一致で復元後、最終buildとE2Eを逐次実行した。
 
@@ -797,7 +797,7 @@ Windowsのフォルダー比較で `.flt` の `FullPath`／`LeftFullPath`／`Mid
 
 `ReplaceWithList`／`RegexReplaceWithList`をinline配列とfile pathの両方で接続した。前者はcompiled regex pairだけ、後者はcompiled／string pattern pairを順に適用する。CoreはI/Oを持たず、Appから有界・取消可能なloaderを注入する。literal pathは最適化時、dynamic pathと`@noopt`は評価時に読み、既存原文・編集本文を保持する。blank／先頭`#`／TABなしの行を飛ばし、最初のTABで分割して後続列を無視する。通常loaderのescape、不正regex ruleの診断／skip、UTF-8 BOMを確認した。
 
-[固定原典70件](../tests/Fixtures/LineTransformReplaceLists/README.md)の独立reader（原本SHA・source span・二回native採取・Git属性）と公開readerが成功した。公開planは18 serialized-key比較（opt／noopt両方）、4実行拒否、6解析拒否。さらにfileの32原典をopt／nooptの64観測でnative serialized keyへ照合した。Windows x64 Release限定E2Eは425 assertion成功／0失敗／0 skip、限定GUI自己検証は12成功／0失敗。実ボタン・原文保持・compile／各行の読込み寿命・予算／取消・失敗時の確定表示保持をPNG／JSONで確認した。buildは0警告／0エラー、5正本lockのSHAと属性は不変だった。
+固定原典70件の独立reader（原本SHA・source span・二回native採取・Git属性）と公開readerが成功した。公開planは18 serialized-key比較（opt／noopt両方）、4実行拒否、6解析拒否。さらにfileの32原典をopt／nooptの64観測でnative serialized keyへ照合した。Windows x64 Release限定E2Eは425 assertion成功／0失敗／0 skip、限定GUI自己検証は12成功／0失敗。実ボタン・原文保持・compile／各行の読込み寿命・予算／取消・失敗時の確定表示保持をPNG／JSONで確認した。buildは0警告／0エラー、5正本lockのSHAと属性は不変だった。
 
 project/paneの依存としてstatic候補とloaded dynamic pathを保護し、HTML・workspace複製・Table・包装／展開を確認した。包装は式を変えずv10 logical path→相対asset mapへ保存し、元リストの変更後も同梱snapshotから再読込みする。別workspaceへ複製したassetも確認した。literal・文字列連結・If／Choose／At(Array(...))から列挙できる候補は同梱し、行本文から作る未列挙pathは通常比較で使えるが包装は明示拒否する。
 
@@ -811,7 +811,7 @@ fixtureのfile層はUTF-8 adapterで、旧UniMemFileのOS I/O・環境変数・�
 
 `like`／`not like`をtyped-ASTの二項演算へ接続した。Poco Globの全文一致を使い、`*`・Unicode scalar単位の`?`・文字集合／範囲・否定集合・backslash escapeを扱う。case-insensitive時は固定した原典由来のUnicode小文字表を使い、正規表現やfilesystem globのslash／dot規則は適用しない。配列は既存の演算子lift、文字列以外とopaque `Content`は`none`、`not like`は既存の真偽集約を保つ。共有作業予算と取消確認を適用する。
 
-[固定Poco原典](../tests/Fixtures/LineTransformLike/README.md)は99ケース／60 source file／独立native実行2回で、golden SHA-256は`2264f26555ca884c93071fca6d88a559d8c869d8e138d3f94e493bb7cc168ef6`。Release buildは警告0・エラー0、Windows x64限定E2E `--line-transform-like-only`は235 command・1,158 assertion成功／0失敗／0 skip。固定fixtureの独立readerも99ケースと原本・二回採取を検証した。E2Eはoptimized／`@noopt`、`@cs`／`@ci`、invalid setの入力依存拒否、配列・Content、評価順、予算超過時の入力／既存出力保持を確認する。
+固定Poco原典は99ケース／60 source file／独立native実行2回で、golden SHA-256は`2264f26555ca884c93071fca6d88a559d8c869d8e138d3f94e493bb7cc168ef6`。Release buildは警告0・エラー0、Windows x64限定E2E `--line-transform-like-only`は235 command・1,158 assertion成功／0失敗／0 skip。固定fixtureの独立readerも99ケースと原本・二回採取を検証した。E2Eはoptimized／`@noopt`、`@cs`／`@ci`、invalid setの入力依存拒否、配列・Content、評価順、予算超過時の入力／既存出力保持を確認する。
 
 同じRelease buildの全体E2Eは14,719 command・198,720成功／0失敗／5 skipで完了し、全体managed UI自己検証も17,216成功／0失敗だった。Windows x64 Native AOTは.NET SDK 10.0.402／runtime .NET 10.0.13で発行し、manifestは`nativeAot=true`・`selfTest=passed`・14 payloadを記録した。AOT全体UI自己検証は17,216成功／0失敗、837.479秒／1,200秒枠。
 
@@ -819,7 +819,7 @@ fixtureのfile層はUTF-8 adapterで、旧UniMemFileのOS I/O・環境変数・�
 
 `MatchContext`・`MatchBlockCount`・`MatchBlockNumber`・`MatchBlockSize`・`MatchBlockOffset`をtyped-AST行変換へ接続した。`MatchContext(predicate, before, after)`はpredicateを第1引数に受け取り、境界式をbefore→afterの順に評価してからpredicateを走査する。直前の一致block距離を`after`、次の一致block距離を`before`と比較する。predicateはscalarのbool、または外側arrayに直接含まれるbool trueだけを真とする。範囲cacheはAST node identityとshared context内に限定し、走査成功後だけ公開する。
 
-[固定原典](../tests/Fixtures/LineTransformMatches/README.md)は無変更C++原典132件／61 source spanで、golden SHA-256は`9b4bb8a2c856658165618c5f3df0a537027956d5439686546b6b5e1a2c9fabf6`。Windows x64 Release限定E2E `--line-transform-match-only`は555 assertion・123 command成功、0失敗・0スキップ。独立readerは91件の公開serialized-key比較、11件のruntime拒否、30件のnative専用probeを分類し、native／public readerとも成功した。公開結果は全行の比較JSON`different=false`による間接観測で、typed value・AST・cache・例外classの直接同等性を主張しない。
+固定原典は無変更C++原典132件／61 source spanで、golden SHA-256は`9b4bb8a2c856658165618c5f3df0a537027956d5439686546b6b5e1a2c9fabf6`。Windows x64 Release限定E2E `--line-transform-match-only`は555 assertion・123 command成功、0失敗・0スキップ。独立readerは91件の公開serialized-key比較、11件のruntime拒否、30件のnative専用probeを分類し、native／public readerとも成功した。公開結果は全行の比較JSON`different=false`による間接観測で、typed value・AST・cache・例外classの直接同等性を主張しない。
 
 同じRelease buildの全体E2Eは191,830成功／0失敗／5スキップ、13,201 commandで完了し、Match関連57 assertionも全件成功した。全体managed UI自己検証は17,216成功／0失敗、`HeadlessLineTransformChecks`は13,654成功／0失敗だった。Windows x64 Native AOTは.NET SDK 10.0.402／runtime .NET 10.0.13で発行し、manifestは`nativeAot=true`・`selfTest=passed`・14 payloadを記録した。AOT全体UIは17,216成功／0失敗、821.849秒／1,800秒枠。AOT実行ファイルのMatch限定E2Eも555成功／0失敗／0スキップで、両独立readerが成功した。
 
@@ -827,7 +827,7 @@ fixtureのfile層はUTF-8 adapterで、旧UniMemFileのOS I/O・環境変数・�
 
 `RegexFind`・`RegexCount`・`RegexExtract`・`RegexReplace`を共通行変換へ接続した。固定原典はWinMerge由来のPCRE2／Poco実装で、実行時は追加native依存なしの.NET regexへ、照合した互換構文を変換する。Findはcapture開始位置をUTF-8 byte offsetで返し、Extractはcapture番号と0始まりの一致番号を受け取る。Replaceは原典の単一桁capture参照・`$$`展開・置換後subject上のglobal検索と、UTF-8 byte単位のzero-width進行を再現する。case directive、型付きpattern、scalar／一段array、定数化と動的引数の最適化分岐を保つ。実行には100 ms timeout・共有作業予算・取消確認を適用する。
 
-[固定原典](../tests/Fixtures/LineTransformRegex/README.md)は432ケース（390件のfunction-body no-opt、42件のoptimizer分岐）で、golden SHA-256は `3e4dbfa2e88eace81f62bc41ae2d8eb58bff6f2a7c98dfd224ec708241a708f7`。Windows x64 Releaseの限定E2E `--line-transform-regex-only` は359 command・1,056 assertion成功、0失敗・0スキップだった。358件の公開観測のうち343件を値／実行エラーgoldenと比較し、15件のwrong-arityは公開parserの拒否、15件の実行エラーは固定goldenとの一致を確認した。全原典432件のうち107件がRegexReplaceで、出力上限の拒否も終了コード2・stdout空で確認した。fixture専用のraw invalid UTF-8とThrowNodeは公開入力面に含めない。
+固定原典は432ケース（390件のfunction-body no-opt、42件のoptimizer分岐）で、golden SHA-256は `3e4dbfa2e88eace81f62bc41ae2d8eb58bff6f2a7c98dfd224ec708241a708f7`。Windows x64 Releaseの限定E2E `--line-transform-regex-only` は359 command・1,056 assertion成功、0失敗・0スキップだった。358件の公開観測のうち343件を値／実行エラーgoldenと比較し、15件のwrong-arityは公開parserの拒否、15件の実行エラーは固定goldenとの一致を確認した。全原典432件のうち107件がRegexReplaceで、出力上限の拒否も終了コード2・stdout空で確認した。fixture専用のraw invalid UTF-8とThrowNodeは公開入力面に含めない。
 
 この互換層は任意PCRE2入力との完全互換を主張しない。補助面Han property照合とUnicode scalar途中のcaptureは拒否する。ゼロ幅一致後は原典どおりUTF-8 byte単位で次位置へ進み、複数byte文字上の継続に伴う例外も保持する。固定原典の範囲を超える構文・locale差とmacOS／Linuxでの実測は未資格である。
 
@@ -837,13 +837,13 @@ fixtureのfile層はUTF-8 adapterで、旧UniMemFileのOS I/O・環境変数・�
 
 一般行変換式へ `matches`／`not matches` を追加した。文字列subjectと文字列または型付きregex patternを照合し、先頭位置で得た最初の非空一致がsubject全体を覆う場合に `matches` をtrueとする。終端anchorをpatternへ追加して代替を再試行しないため、`"ab" matches "a|ab"` はfalse、`"ab" matches "ab|a"` はtrueとなる。`not matches` は既存のbool集約結果を論理否定し、配列要素ごとの反転ではない。`@cs`／`@ci`、既定Optimizeと `@noopt` の分岐、共有処理予算、取消、regexの100 ms timeoutを維持する。既定Optimizeは文字列literal patternの不正regexを式の解析時に拒否し、動的または `@noopt` の不正patternは `matches` をfalseにする。対応範囲は既存のregex互換変換器に従い、任意PCRE2構文の完全互換を主張しない。
 
-[固定原典](../tests/Fixtures/LineTransformMatchesOperator/README.md)は106件（成功100件・例外6件）で、golden SHA-256は `1e656f041600072588ac168fc4ad546eb2abbea78ca7e762c36b6e17ef5598ff`。公開readerは106件のCLI観測をnative由来の結果と照合する。Windows x64 Releaseの限定E2Eは334成功／0失敗／0スキップ、全体E2Eは193,382成功／0失敗／5スキップだった。Release buildは0 warning／0 errorで、5つのpackage lockfileは不変。Windows x64 Native AOTは `nativeAot=true`／`selfTest=passed`、全体UI自己検証17,216成功／0失敗（827.357秒）、限定E2E334成功／0失敗／0スキップで、独立readerも成功した。macOS／Linuxの実測は未実施。
+固定原典は106件（成功100件・例外6件）で、golden SHA-256は `1e656f041600072588ac168fc4ad546eb2abbea78ca7e762c36b6e17ef5598ff`。公開readerは106件のCLI観測をnative由来の結果と照合する。Windows x64 Releaseの限定E2Eは334成功／0失敗／0スキップ、全体E2Eは193,382成功／0失敗／5スキップだった。Release buildは0 warning／0 errorで、5つのpackage lockfileは不変。Windows x64 Native AOTは `nativeAot=true`／`selfTest=passed`、全体UI自己検証17,216成功／0失敗（827.357秒）、限定E2E334成功／0失敗／0スキップで、独立readerも成功した。macOS／Linuxの実測は未実施。
 
 ## 一般行変換のlogger関数（2026-10-16、Windows x64検証済み）
 
 `LogError`／`LogWarn`／`LogInfo`と`@name`をtyped-AST評価へ接続した。引数を左から一度ずつ評価し、全件が成功した後にseverity・名前・単一空白区切りの本文をloggerへ渡し、最後の引数の型付き値を返す。未選択枝は評価せず、例外前の未完成メッセージを記録しない。最適化後もログ副作用を保持する。
 
-[固定C++原典](../tests/Fixtures/LineTransformLogging/README.md)の35ケースをMSVCで独立に二回実行し、goldenと実行証拠をreaderで照合した。Content containsを含む最新Release buildの全体E2Eは190,221成功／0失敗／5 skip、12,719 commandsで、logger assertions 105件・固定原典reader・Text／Table／report-project／package-projectのsink経路も成功した。GUI自己検証は注入sinkを確認する。
+固定C++原典の35ケースをMSVCで独立に二回実行し、goldenと実行証拠をreaderで照合した。Content containsを含む最新Release buildの全体E2Eは190,221成功／0失敗／5 skip、12,719 commandsで、logger assertions 105件・固定原典reader・Text／Table／report-project／package-projectのsink経路も成功した。GUI自己検証は注入sinkを確認する。
 
 このfixtureはtyped-AST関数・directive adapterの契約であり、レガシー全体parser・optimizerの一致を証明しない。GUIの実Trace listener表示、他OS／RIDは未検証で、全機能移植の完了を意味しない。
 
@@ -901,7 +901,7 @@ ToDateTimeとToDateStrをCoreへ採用した。前者は文字列をTimestampへ
 
 純Coreへ`d"…"`／`D"…"`と原典の8日時形式を採用した。値はTimestamp型の符号付き64bit epoch microsecondsとして保持し、日時同士の6比較、日時±整数・日時差（microseconds）、`InRange`／`IsWithin`、混在型の`Minimum`／`Maximum`を扱う。日時は`Sum`／`Average`の数値集計に寄与しない。公開NULを拒否し、原典で未定義の符号付き演算になる値の文字列化を拒否する。共有予算・取消・原文を保持し、hostのlocale・現在時差・対象日時のDSTはruntime注入へ分離して保存DTOへ含めない。年の負値表示を符号込み最小4桁へ合わせ、UTC値とlocal変換後の有効性を別々に検査した。
 
-[日時fixture](../tests/Fixtures/LineTransformTimestampLiterals/README.md)に原典constructor31件とguarded48件のsource・raw出力を保持する。primary31のNULはforensicのみ、guarded48のrawCtor12は公開構文なし、unsafe locale3はserializer未実行、NUL1は公開拒否として分ける。原典と同じWindows profileでのみsafe32（24 serialized／8 constructor error）をd/D・通常／@nooptで直接照合し、他profileは理由付きskipとする。安定する演算のsource-derived engineering観測と原典constructor／serializer観測を区別し、Pocoの浮動小数点に関わる最小年境界・他localeを同等性確認済みとはしない。原典全AST／lexer／parser・typed公開観測・全機能移植の完了を意味しない。
+日時fixtureに原典constructor31件とguarded48件のsource・raw出力を保持する。primary31のNULはforensicのみ、guarded48のrawCtor12は公開構文なし、unsafe locale3はserializer未実行、NUL1は公開拒否として分ける。原典と同じWindows profileでのみsafe32（24 serialized／8 constructor error）をd/D・通常／@nooptで直接照合し、他profileは理由付きskipとする。安定する演算のsource-derived engineering観測と原典constructor／serializer観測を区別し、Pocoの浮動小数点に関わる最小年境界・他localeを同等性確認済みとはしない。原典全AST／lexer／parser・typed公開観測・全機能移植の完了を意味しない。
 
 凍結source b47のRelease buildは警告0／エラー0、既存5 lockfileを保持した。managed全体UIは16,589成功・失敗0と14独立reader、managed全体E2Eは183,792成功・失敗0・既存skip5・11,563命令を確認した。E2Eは実PID29868の保持handle・OS終了0・両EOF・timeoutなし、3,525.622秒で完了した。最初の全体E2Eは274文字の対象ファイルパスでごみ箱削除のOS guardに拒否され、保護を維持したまま同じ製品を短い外部Tempで再実行して成功した。
 
@@ -926,13 +926,13 @@ Windows x64 Native AOTは実PID26104・142.080秒・警告0・OS終了0・保持
 
 ## 一般行変換の包含範囲判定（2026-10-12）
 
-純Coreへ`IsWithin(value, lower, upper)`を採用した。下限と上限を両方含み、両端が等しい場合もその端を含む。評価順・型・配列・UTF-8／ASCII比較・共有予算・取消は`InRange`の経路を共有する。[包含範囲fixture](../tests/Fixtures/LineTransformWithin/README.md)は72原典を59公開serialized-key一致・3解析拒否・10表現不能の未実行に分け、別の四引数probeと12件のvalue／keyだけのToInt bridgeを保持する。原典200 checksと採用後の公開診断を独立readerへ照合した。typed AST／Timestamp／全parser互換を意味しない。
+純Coreへ`IsWithin(value, lower, upper)`を採用した。下限と上限を両方含み、両端が等しい場合もその端を含む。評価順・型・配列・UTF-8／ASCII比較・共有予算・取消は`InRange`の経路を共有する。包含範囲fixtureは72原典を59公開serialized-key一致・3解析拒否・10表現不能の未実行に分け、別の四引数probeと12件のvalue／keyだけのToInt bridgeを保持する。原典200 checksと採用後の公開診断を独立readerへ照合した。typed AST／Timestamp／全parser互換を意味しない。
 
 最終b26はRelease build警告0／エラー0、限定E2E3,511成功・失敗0・537命令、実GUI1,124成功・失敗0。managed全体E2E168,869成功・失敗0・環境等skip5・8,794命令、全体UI15,529成功・失敗0で、実process終了0・保持handle・両EOF・timeoutなしを確認した。Windows x64 Native AOTの内部／独立全体UIも各15,529成功・失敗0、限定3,511件と互換95件が成功した。親の別readerで従来五系統とIsWithin59一致／3拒否／10未実行・別probe1を照合し、同じ上端をInRangeだけ除外すること、表の原セル保持・編集履歴、通常／最小／37タブの操作到達をPNG・JSONへ照合した。348ソース・保護1,178件と13発行payloadのSHA／sizeを維持し、原本・復元証拠を外部へ保持した。AOT発行997.920秒、内部UI872.277秒、独立UI810.141秒はローカル1,800秒枠での実測であり、CI600秒・他OS／RID・Native全体E2E・実OS pointer／dialogは未検証。全機能の移植は未完了。
 
 ## 一般行変換の範囲判定（2026-10-12）
 
-純Coreへ`InRange(value, lower, upper)`を採用した。下限を含み上限を含まない判定、下限・上限・値の評価順、整数辺のexact比較とdouble辺だけの変換、UTF-8順／Poco ASCII fold、scalar／直下arrayを固定C++関数本体へ照合する。型不一致はnone、引数数は解析時に拒否し、既存の共有予算・取消と原文保持を使う。[範囲fixture](../tests/Fixtures/LineTransformRanges/README.md)は72原典を59公開serialized-key一致候補・3公開引数数拒否・10表現不能の未実行に分け、別の四引数probeを保持する。12件のToInt decimal bridgeは最終value／keyの一致だけで、typed ASTや全parserの互換を意味しない。
+純Coreへ`InRange(value, lower, upper)`を採用した。下限を含み上限を含まない判定、下限・上限・値の評価順、整数辺のexact比較とdouble辺だけの変換、UTF-8順／Poco ASCII fold、scalar／直下arrayを固定C++関数本体へ照合する。型不一致はnone、引数数は解析時に拒否し、既存の共有予算・取消と原文保持を使う。範囲fixtureは72原典を59公開serialized-key一致候補・3公開引数数拒否・10表現不能の未実行に分け、別の四引数probeを保持する。12件のToInt decimal bridgeは最終value／keyの一致だけで、typed ASTや全parserの互換を意味しない。
 
 最終b25はRelease build警告0／エラー0、限定E2E2,825成功・失敗0・450命令、実GUI846成功・失敗0。managed全体E2E168,183成功・失敗0・環境等skip5・8,707命令、全体UI15,251成功・失敗0、実process終了0・保持handle・両EOF・timeoutなしを確認した。1命令の壁時計逆転は同時刻のWindows時刻補正イベントへ照合し、補正後178.039 msとStopwatch178 msが一致した。Windows x64 Native AOTも内部／独立全体UI各15,251成功・失敗0、限定2,825件と互換95件が成功した。親の別readerでscalar500／array465／search370 fields・Replace78一致／10拒否／12未実行・InRange59一致／3拒否／10未実行と別probe1を照合した。344ソース・保護1,178件と13発行payloadのSHA／sizeを維持し、原本・復元証拠を外部へ保持した。CI600秒・他OS／RID・Native全体E2E・実OS pointer／dialog、旧parser／Optimize全体は未検証。全機能の移植は未完了。
 
@@ -944,7 +944,7 @@ Windows x64 Native AOTは実PID26104・142.080秒・警告0・OS終了0・保持
 
 ## 一般行変換の検索関数（2026-10-12）
 
-純Coreへ`StrCount`／`StrFind`を追加した。重ならない一致数、0始まりの一致回、UTF-8 byte位置、ASCIIのcase fold、第一引数のscalar／直下arrayへの適用を旧関数本体に照合する。検索patternは関数評価内で遅延生成し、none・空配列・全noneでは作らない。UTF-8 bytesとKMP prefixの容量を確保前に共有予算へ計上し、超過は候補全体を拒否する。Text／RAW表、三者maskとgroup順、共通dialog、保存／復元・HTML・包装は既存経路を使用し、原文セルと保存本文を保持する。[Core契約](../Src/DiffBeacon.Core/README.md#一般行変換)、[固定原典と境界](../tests/Fixtures/LineTransformSearch/README.md)を参照（旧限定E2Eは削除済み）。
+純Coreへ`StrCount`／`StrFind`を追加した。重ならない一致数、0始まりの一致回、UTF-8 byte位置、ASCIIのcase fold、第一引数のscalar／直下arrayへの適用を旧関数本体に照合する。検索patternは関数評価内で遅延生成し、none・空配列・全noneでは作らない。UTF-8 bytesとKMP prefixの容量を確保前に共有予算へ計上し、超過は候補全体を拒否する。Text／RAW表、三者maskとgroup順、共通dialog、保存／復元・HTML・包装は既存経路を使用し、原文セルと保存本文を保持する。[Core契約](../Src/DiffBeacon.Core/README.md#一般行変換)、固定原典と境界を参照（旧限定E2Eは削除済み）。
 
 最終b14/e11はRelease build警告0・エラー0、実App限定E2E1,367成功・0失敗・0skip（252命令）、UI231成功・0失敗。実PID34240・birth・保持handle・終了0・両EOF・timeoutなし、54.662秒を確認した。別readerは検索68ケースの62原典一致と引数数不正6件の公開compile拒否・原文保持、全370 fieldsを照合し、従来scalar500／array465 fieldsも維持した。原典の6評価エラーと公開constructorの6解析エラーを同じ資格として扱わない。RAW Column2の引用符を含む位置5、dialogの二重適用・取消、三者表の編集・Undo／Redo・明示保存・再読込み、HTMLと古い候補の拒否をPNGとJSONで確認した。256規則・60,000 byte needleの不要pattern6例は成功し、検索元のある2例は共有上限で拒否して入力・workspace・既存HTMLのSHAを保持した。公開stderrはworkと生成量の理由をまとめるため、個別カウンターの先着は断定しない。旧C++ parser／Optimize全体、他OS／RID、実OS dialog／pointer／clipboardは未検証で、残る関数／typed literal等の移植は未完了。
 
@@ -956,7 +956,7 @@ Windows x64 Native AOTも全体UI14,636成功・0失敗（860.202秒）、対象
 
 純Coreへ入れ子の配列、Array／At、AnyOf／AllOf／AllEqual、要素ごとの論理・IfEach・Choose／ChooseEach、scalarとの算術・比較・文字列関数適用を追加した。Text／RAW表、三者maskとgroup順、共通dialog、保存／復元・HTML・包装は既存の一般行変換経路を使い、元のセル・本文・外側EOLを保持する。配列の確保前に共有予算を検査し、累積1,048,576 slotsを超える比較候補を拒否する。詳細は [Coreの契約](../Src/DiffBeacon.Core/README.md#一般行変換) を参照。
 
-b11e9の実App限定E2Eは734成功・0失敗・0skip（146命令）、描画・操作UIは203成功・0失敗。別プロセスreaderで既存scalar86件・500 fieldsを維持し、配列90件・465 fieldsは89件の原典一致と、物理CR/LF生成の1件の評価拒否・原文保持を確認した。[配列fixture](../tests/Fixtures/LineTransformArrays/README.md)は原典90件を無改変で保持する。CLIの原典25例、128要素×8192行の成功／8193行の拒否、実dialog・RAW表編集・Undo／Redo・保存再読込み・設定復元・取消と古い候補の拒否、PNGを確認した。Release buildは警告0・エラー0、5 lockfileは変更なし。
+b11e9の実App限定E2Eは734成功・0失敗・0skip（146命令）、描画・操作UIは203成功・0失敗。別プロセスreaderで既存scalar86件・500 fieldsを維持し、配列90件・465 fieldsは89件の原典一致と、物理CR/LF生成の1件の評価拒否・原文保持を確認した。配列fixtureは原典90件を無改変で保持する。CLIの原典25例、128要素×8192行の成功／8193行の拒否、実dialog・RAW表編集・Undo／Redo・保存再読込み・設定復元・取消と古い候補の拒否、PNGを確認した。Release buildは警告0・エラー0、5 lockfileは変更なし。
 
 前の全体E2Eでは一般変換なしの表JSONへ追加した行分類フィールドにより既存readerが1件失敗した。一般変換を使用する表にだけ分類を出力するよう修正し、b11のIndependentText限定E2Eは95成功・0失敗（40命令）で既存JSON契約を確認した。この修正と配列を含む全体managed E2Eは166,092成功・0失敗・5環境skip、8,403主命令（stdout fileはScopeArchive12件込み8,415）。実PID33204・終了0・保持handle・両EOF・timeoutなし、2,375.984秒を確認した。全体managed UIは14,608成功・0失敗、実PID27988・終了0・両EOF・791.514秒。Windows x64 Native AOTの全体UIも14,608成功・0失敗、対象UI203成功・限定E2E734成功・互換性確認95成功、12 payloadのSHA／sizeと335 source・5 lock／repo bin・objの1,178 entry不変を確認した。Native全体UIは853.866秒のローカル1,800秒枠で、CI600秒の資格にはしない。子Native UIは保持handle・実終了0・最終集計を確認したが、Publish内の明示stdout／stderr EOFは採取していない。外側Publishと限定E2E／readerのEOFは確認済み。他OS／RID・実OS dialog／pointer／clipboard、全体native E2E、旧C++ Optimize実行は未検証。旧parser全体、生成改行の原行写像、残る関数／typed literal等の移植は未完了。
 
@@ -1295,7 +1295,7 @@ Release buildは警告0・エラー0、通常版の限定E2Eは1,118成功・0�
 
 テキストと表の行比較のDiff算法は依頼によりGNUベースの一種類に統一する。原本との対応検証と処理上限を備えた現行実装を採用し、旧WinMergeの算法選択ドロップダウンと別算法の移植は完了条件から外す。画像行の挿入削除検出にはWinIMerge既定Myers一種類を移植する。行内のWordDiffや比較フィルターは引き続き対応範囲に含む。
 
-画像行Myers核は原本の分類順・signed char量子化・32bit hash・discard・同点規則を移植した。[固定原本](../tests/Fixtures/ImageLines/README.md)14,797ケースの全scriptと行hashを実アプリの`--image-line-script`へ照合し、予算修正後の通常DLL・Windows x64 Native AOTの限定E2Eは各59215成功・0失敗・0skip。Release buildとAOT発行は警告0・エラー0。入力へ期待scriptを渡さず、寸法・負の閾値・原本で整数量子化が未定義になる閾値・後半ケースの不正入力、予算境界と残量不足を検査した。独立レビューで見つかった処理完了後の累積予算検査を、比較開始前の残量引渡しと各処理中の検査へ修正し、部分stdoutと入力改変がないことを再検証した。修正前の通常DLL全体は135938成功・0失敗・10skip、修正後の管理者実行AOT全体は135994成功・0失敗・3skip、AOT headless UIは3093成功・0失敗。両版の行比較観測SHAは一致し、発行12ファイルのSHA・サイズも一致した。証拠は `E:/DiffBeacon-artifacts/local/image-insertions/line-progress.json` と容量索引のZIP。この記録は行比較核の段階であり、後から追加した整列診断・座標対応の全状態の実行検証、画像GUI・構造コピーへの接続、変更後の4RID検証は未完了。
+画像行Myers核は原本の分類順・signed char量子化・32bit hash・discard・同点規則を移植した。固定原本14,797ケースの全scriptと行hashを実アプリの`--image-line-script`へ照合し、予算修正後の通常DLL・Windows x64 Native AOTの限定E2Eは各59215成功・0失敗・0skip。Release buildとAOT発行は警告0・エラー0。入力へ期待scriptを渡さず、寸法・負の閾値・原本で整数量子化が未定義になる閾値・後半ケースの不正入力、予算境界と残量不足を検査した。独立レビューで見つかった処理完了後の累積予算検査を、比較開始前の残量引渡しと各処理中の検査へ修正し、部分stdoutと入力改変がないことを再検証した。修正前の通常DLL全体は135938成功・0失敗・10skip、修正後の管理者実行AOT全体は135994成功・0失敗・3skip、AOT headless UIは3093成功・0失敗。両版の行比較観測SHAは一致し、発行12ファイルのSHA・サイズも一致した。証拠は `E:/DiffBeacon-artifacts/local/image-insertions/line-progress.json` と容量索引のZIP。この記録は行比較核の段階であり、後から追加した整列診断・座標対応の全状態の実行検証、画像GUI・構造コピーへの接続、変更後の4RID検証は未完了。
 
 フォルダー確認付きコピーの先行版`source-freeze-06`は、Windows通常版の全体E2E161,626成功／0失敗／4skip、全体headless UI11,074成功／0失敗となった。18の独立readerと実processの終端を確認し、30,888成果物のSHA・サイズを再照合した。通常／最小850×550・45タブのPNGで一覧とコピー操作への到達も確認した。証拠は`artifacts/local/folder-sync-next/whole-verification/managed06-parent-revalidated.json`と`managed06/handoff.json`。後続のルート重複・特殊コピー先・利用中filter・ADS格納元とextended表記の保護修正は、この先行版の実測に含まない。後続の`source-freeze-10`では保護修正を含むWindows通常版の全体E2E161,640成功／0失敗／4skip、全体headless UI11,083成功／0失敗。18独立reader、6,989実processの終端、32,461成果物の主stream SHA・サイズを確認した。証拠は`artifacts/local/folder-sync-next/review-fixes/managed10/final-verification.json`と`files-final.json`。これらは次の全file ADS経路を追加する前の実測であり、追加経路の全体実測は次段落に記載する。追加後の`source-freeze-13`は限定E2E104成功／0失敗／1skip、6CLI・11GUIの全streamを独立readerで照合した。中止表示と共有descriptor／UTF16名の境界を追加した`source-freeze-16`はRelease警告0／エラー0、限定headless UI203成功／0失敗。旧44GUI・7reviewと追加4中止・11stream・4予算GUIの全bytes／SHA／rootを含むmetadataを独立照合した。中止表示の修正前3失敗と検証側の期待不良1件は`managed14`へ保持し、確認待ち前の中止を避ける検証順序も修正した。追加後の全体・同OS AOT・4RIDはこの限定結果に含めない。証拠は`artifacts/local/folder-sync-next/windows-stream-implementation/managed13/parent-limited-acceptance.json`、`managed16/gui-reader-result.json`と`standalone-stream-gui-reader.json`。
 

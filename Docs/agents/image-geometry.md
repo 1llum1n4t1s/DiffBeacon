@@ -12,4 +12,4 @@
 
 ## 行・列の挿入削除
 
-画像の行・列挿入削除の変更は `ImageLineDiffer`・`ImageLineAlignment`・`ImageComparisonEngine`・`ImageEditSession`・`ImageRegionRenderer`・`ImagePanel`、CLI の `--image`、設定保存・復元、単体／包装HTMLを照合する。[画像の契約](../../Docs/IMAGE-VIEWER.md#行列の挿入と削除) と [設計のデータフロー](../../DESIGN.md#データフロー) に従い、固定Myers・座標写像・構造コピー・原画保存の境界、共有作業予算と上限時の拒否を維持する。全整列BGRA・座標対応・透明実画素と表示用空白の区別、構造コピーと共有Undo／Redo、原画PNGの再読込み、取消・古い完了時の保持を維持する。[行](../../tests/Fixtures/ImageLines/README.md)・[挿入削除](../../tests/Fixtures/ImageInsertions/README.md)・[強調](../../tests/Fixtures/ImageInsertionHighlight/README.md) fixtureの原本SHA・golden・`-text` を保持し、採取用DLL・C++を通常ビルドへ追加しない。
+画像の行・列挿入削除の変更は `ImageLineDiffer`・`ImageLineAlignment`・`ImageComparisonEngine`・`ImageEditSession`・`ImageRegionRenderer`・`ImagePanel`、CLI の `--image`、設定保存・復元、単体／包装HTMLを照合する。[画像の契約](../../Docs/IMAGE-VIEWER.md#行列の挿入と削除) と [設計のデータフロー](../../DESIGN.md#データフロー) に従い、固定Myers・座標写像・構造コピー・原画保存の境界、共有作業予算と上限時の拒否を維持する。全整列BGRA・座標対応・透明実画素と表示用空白の区別、構造コピーと共有Undo／Redo、原画PNGの再読込み、取消・古い完了時の保持を維持する。行・[挿入削除](../../tests/Fixtures/ImageInsertions/README.md)・[強調](../../tests/Fixtures/ImageInsertionHighlight/README.md) fixtureの原本SHA・golden・`-text` を保持し、採取用DLL・C++を通常ビルドへ追加しない。
