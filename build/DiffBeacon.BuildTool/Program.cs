@@ -112,6 +112,8 @@ internal static class Program
         // 実行ファイルとネイティブライブラリだけを Contents/MacOS に置き、署名・公証を壊すデータ類は Contents/Resources へ置く。
         foreach (var file in Directory.EnumerateFiles(output))
         {
+            // デバッグ情報は署名できない非 Mach-O ファイルで、Contents/MacOS に置くと .app の署名検証が失敗する。
+            if (string.Equals(Path.GetExtension(file), ".pdb", StringComparison.OrdinalIgnoreCase)) continue;
             var data = string.Equals(Path.GetExtension(file), ".txt", StringComparison.OrdinalIgnoreCase);
             File.Copy(file, Path.Combine(data ? resources : macOs, Path.GetFileName(file)), overwrite: true);
         }
