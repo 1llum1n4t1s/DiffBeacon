@@ -5,6 +5,9 @@
     <Project Path="Src/DiffBeacon.Providers/DiffBeacon.Providers.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DiffBeacon.Core.Tests/DiffBeacon.Core.Tests.csproj" />
+    <Project Path="tests/DiffBeacon.Providers.Tests/DiffBeacon.Providers.Tests.csproj" />
+    <Project Path="tests/DiffBeacon.LaunchTests/DiffBeacon.LaunchTests.csproj" />
     <Project Path="tests/DiffBeacon.E2E/DiffBeacon.E2E.csproj" />
     <Project Path="tests/DiffBeacon.FakeProvider/DiffBeacon.FakeProvider.csproj" />
   </Folder>

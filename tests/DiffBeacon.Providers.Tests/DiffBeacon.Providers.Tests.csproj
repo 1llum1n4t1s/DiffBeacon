@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Src/DiffBeacon.Providers/DiffBeacon.Providers.csproj" />
+  </ItemGroup>
+</Project>

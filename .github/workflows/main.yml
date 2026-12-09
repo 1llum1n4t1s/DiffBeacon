@@ -146,3 +146,18 @@ jobs:
           name: DiffBeacon-${{ matrix.rid }}
           path: ${{ env.DIFFBEACON_RUN_ROOT }}/publish/${{ matrix.rid }}/
           if-no-files-found: error
+      # 新しいテストの失敗で旧E2E・自己検証と成果物の保存が止まらないよう、最後に流す。
+      # VSTest は0件でも成功するため、TreatNoTestsAsError で失敗にする。
+      - name: Run Core and Providers tests
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          dotnet test tests/DiffBeacon.Core.Tests/DiffBeacon.Core.Tests.csproj -c Release -- RunConfiguration.TreatNoTestsAsError=true
+          dotnet test tests/DiffBeacon.Providers.Tests/DiffBeacon.Providers.Tests.csproj -c Release -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Run launch tests against the published application
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          app="$(dotnet run --project build/DiffBeacon.BuildTool/DiffBeacon.BuildTool.csproj -c Release --no-build -- manifest-executable --publish "${DIFFBEACON_RUN_ROOT}/publish/${{ matrix.rid }}")"
+          test -f "$app"
+          DIFFBEACON_APP="$app" dotnet test tests/DiffBeacon.LaunchTests/DiffBeacon.LaunchTests.csproj -c Release -- RunConfiguration.TreatNoTestsAsError=true

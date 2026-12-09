@@ -1,0 +1,20 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- テストプロジェクト（名前が Tests で終わる）だけに適用する。旧 E2E と FakeProvider には影響させない。 -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
+    <OutputType>Exe</OutputType>
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <!-- global.json を変えずに VSTest 方式の dotnet test で流すため、MTP を含まない版を使う。 -->
+    <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <Using Include="Xunit" />
+    <Compile Include="$(MSBuildThisFileDirectory)Shared/*.cs" LinkBase="Shared" />
+    <!-- 出力先はリポジトリの外になり得るので、tests/Fixtures の位置はビルド時に埋め込む。 -->
+    <AssemblyMetadata Include="DiffBeaconTestsDirectory" Value="$(MSBuildThisFileDirectory)" />
+  </ItemGroup>
+</Project>
