@@ -1,6 +1,6 @@
-name: Question
-description: Ask a question about using WinMerge.
-title: "[QUESTION] "
+name: 質問
+description: DiffBeacon の使い方や動作について質問します。
+title: "[質問] "
 labels:
   - question
 
@@ -8,20 +8,19 @@ body:
   - type: markdown
     attributes:
       value: |
-        Ask a question about WinMerge usage or behavior.
+        使い方や動作で分からないことを書いてください。先に [README](https://github.com/1llum1n4t1s/DiffBeacon/blob/main/README.md) も確認してください。
 
   - type: textarea
     id: question
     attributes:
-      label: Question
-      description: What would you like to ask?
+      label: 質問
     validations:
       required: true
 
   - type: textarea
     id: details
     attributes:
-      label: Details (optional)
-      description: Any additional context, examples, or screenshots.
+      label: 詳細（任意）
+      description: 状況、例、スクリーンショットなど。
     validations:
       required: false

@@ -1,6 +1,6 @@
-name: Feature Request
-description: Suggest a new feature or improvement for WinMerge.
-title: "[FEATURE] "
+name: 機能の要望
+description: DiffBeacon への機能追加や改善を提案します。
+title: "[要望] "
 labels:
   - enhancement
 
@@ -8,28 +8,27 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please describe the feature or improvement you would like to see.
+        欲しい機能や改善点を書いてください。本家 WinMerge にあって未対応の機能は、[移行対応表](https://github.com/1llum1n4t1s/DiffBeacon/blob/main/Docs/MIGRATION.md)も確認してください。
 
   - type: textarea
     id: description
     attributes:
-      label: Description
-      description: What would you like to improve or add? What problem does it solve?
+      label: 内容
+      description: 何を改善・追加したいですか？ どんな困りごとを解決しますか？
     validations:
       required: true
 
   - type: textarea
     id: examples
     attributes:
-      label: Examples or references (optional)
-      description: Screenshots, mockups, or examples from other tools, if any.
+      label: 例・参考（任意）
+      description: スクリーンショット、画面案、他のツールの例など。
     validations:
       required: false
 
   - type: textarea
     id: additional
     attributes:
-      label: Additional context
-      description: Any other information that may help.
+      label: 補足
     validations:
       required: false

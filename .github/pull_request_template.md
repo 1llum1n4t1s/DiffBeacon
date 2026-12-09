@@ -1,4 +1,8 @@
-### Summary
-Briefly describe what this PR changes.
+### 概要
+この PR で何を変えるかを簡潔に書いてください。
 
-(Optional) Fixes #<issue-number>
+### 確認したこと
+- [ ] Release ビルドが警告 0 で通る
+- [ ] 変更した経路のテストを実行した
+
+（任意）関連する issue: #<番号>
