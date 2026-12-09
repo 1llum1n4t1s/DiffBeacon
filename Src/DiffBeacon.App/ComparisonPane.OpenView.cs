@@ -50,7 +50,7 @@ public sealed partial class ComparisonPane
         // 下端のボタン行。本家の「キャンセル」は選択画面を閉じる操作で、ここでは画面が常設のため置かない。
         var buttons = new DockPanel { LastChildFill = false, Margin = new Thickness(0, 2, 0, 0) };
         var saveProject = new Button { Content = "プロジェクトを保存(_V)...", Padding = new Thickness(9, 4) };
-        saveProject.Click += async (_, _) => await GuardAsync(() => ObserveCriticalTextSaveTask("project-save", SaveProjectAsync()));
+        saveProject.Click += async (_, _) => await GuardAsync(() => SaveProjectAsync());
         DockPanel.SetDock(saveProject, Dock.Left); buttons.Children.Add(saveProject);
         CompareButton.Content = "比較(_M)";
         Detach(CompareButton); DockPanel.SetDock(CompareButton, Dock.Right); buttons.Children.Add(CompareButton);

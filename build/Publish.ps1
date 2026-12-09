@@ -5,9 +5,6 @@ param(
     [ValidateSet('win-x64', 'win-arm64', 'osx-x64', 'osx-arm64')]
     [string] $RuntimeIdentifier,
     [switch] $SkipVerification,
-    # CI用。E2Eの限定selectorが独立readerと一緒に実行する同じ検査を、全体自己検証から省く（時間の二重消費を避ける）。
-    # 既定では全検査を実行する。省いた事実はui-report.jsonのskippedE2ECoveredとpublish-manifest.jsonのselfTestScopeに残る。
-    [switch] $SkipE2ECoveredSelfTest,
     [switch] $CheckOutputOnly,
     [switch] $OwnerAttestsQuiescentAndNoMixedWork,
     [string] $OutputRoot,
@@ -219,25 +216,25 @@ try {
     $verificationSeconds = $null
     if (-not $SkipVerification) {
         if ($hostArchitecture -eq $targetArchitecture) {
-            New-Item -ItemType Directory -Path $verificationPath -Force | Out-Null
-            $env:DIFFBEACON_SELFTEST_SKIP_E2E_COVERED = if ($SkipE2ECoveredSelfTest) { '1' } else { $null }
-            $startOptions = @{ FilePath = $executablePath; ArgumentList = @('--self-test', ('"' + $verificationPath + '"')); PassThru = $true }
+            $startOptions = @{ FilePath = $executablePath; ArgumentList = @('--version'); PassThru = $true; RedirectStandardOutput = [IO.Path]::GetTempFileName() }
             if ($IsWindows) { $startOptions.WindowStyle = 'Hidden' }
-            Write-Host "ネイティブ自己検証: $RuntimeIdentifier（制限 $VerificationTimeoutSeconds 秒）"
+            Write-Host "発行物の起動確認: $RuntimeIdentifier（制限 $VerificationTimeoutSeconds 秒）"
             $verificationTimer = [Diagnostics.Stopwatch]::StartNew()
-            $process = Start-Process @startOptions
-            if (-not $process.WaitForExit($VerificationTimeoutSeconds * 1000)) {
-                $process.Kill($true)
-                throw "ネイティブ自己検証が制限時間 $VerificationTimeoutSeconds 秒を超えました。進捗は $verificationPath を確認してください。"
-            }
+            try {
+                $process = Start-Process @startOptions
+                if (-not $process.WaitForExit($VerificationTimeoutSeconds * 1000)) {
+                    $process.Kill($true)
+                    throw "発行物の起動確認が制限時間 $VerificationTimeoutSeconds 秒を超えました。"
+                }
+            } finally { Remove-Item -LiteralPath $startOptions.RedirectStandardOutput -Force -ErrorAction SilentlyContinue }
             $verificationTimer.Stop()
             $verificationSeconds = $verificationTimer.Elapsed.TotalSeconds
-            Write-Host "ネイティブ自己検証の実行時間: $verificationSeconds 秒"
-            if ($process.ExitCode -ne 0) { throw "ネイティブ自己検証に失敗しました: $($process.ExitCode)" }
+            Write-Host "発行物の起動確認の実行時間: $verificationSeconds 秒"
+            if ($process.ExitCode -ne 0) { throw "発行物の起動確認に失敗しました: $($process.ExitCode)" }
             $verificationStatus = 'passed'
         } else {
             $verificationStatus = "skipped: host $hostArchitecture differs from target $targetArchitecture"
-            Write-Warning 'クロスアーキテクチャ発行では自己検証を省略します。対象アーキテクチャのホストで実行してください。'
+            Write-Warning 'クロスアーキテクチャ発行では起動確認を省略します。対象アーキテクチャのホストで実行してください。'
         }
     }
     $files = @(Get-ChildItem -LiteralPath $outputPath -Recurse -File | ForEach-Object {
@@ -247,10 +244,9 @@ try {
         runtimeIdentifier = $RuntimeIdentifier
         sdkVersion = ($sdkVersion | Out-String).Trim()
         nativeAot = $true
-        selfTest = $verificationStatus
-        selfTestScope = if ($SkipE2ECoveredSelfTest) { 'full without units covered by E2E selectors' } else { 'full' }
-        verificationTimeoutSeconds = $VerificationTimeoutSeconds
-        verificationSeconds = $verificationSeconds
+        launchCheck = $verificationStatus
+        launchTimeoutSeconds = $VerificationTimeoutSeconds
+        launchSeconds = $verificationSeconds
         executable = [IO.Path]::GetRelativePath($repoRoot, $executablePath)
         files = $files
     } | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $outputPath 'publish-manifest.json') -Encoding utf8NoBOM

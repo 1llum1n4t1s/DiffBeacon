@@ -10,7 +10,7 @@
 - Src/DiffBeacon.App/ArchiveTextWorkingStore.cs:8-137: Text metadata、SHA、共有128MiB/256文書、revision競合。
 - Src/DiffBeacon.App/WorkspaceStore.cs:453-479: v6 typed Text、旧pathとArchive payloadの重複拒否。
 - Src/DiffBeacon.App/TextInputs.cs:36-41: 現行IndependentはPhysical/Untitledだけ。ここで生成するArchiveのv6提案は現行では拒否対象。
-- tests/Fixtures/ArchiveWorkingText/README.md と verify.py: 標準ライブラリで全ZIP/CRC/SHA、保存bytes、metadata、相対asset、HTML本文、包装を照合する境界。
+- （削除済みのArchiveWorkingText fixtureと verify.py）: 標準ライブラリで全ZIP/CRC/SHA、保存bytes、metadata、相対asset、HTML本文、包装を照合する境界。
 
 成功条件:
 1. left/middle/rightの実在leafをIndependentとして取得し、中央を祖先として扱わず3側で編集できる。

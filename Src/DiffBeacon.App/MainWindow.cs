@@ -352,22 +352,22 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         _provider.ItemsSource = _providers.Providers.Select(x => x.Id).ToArray(); _provider.SelectedIndex = 0;
         actions.Children.Add(_provider);
         InitializeTextInputs(actions);
-        AddAction(actions, "再比較", () => ObserveCriticalTextSaveTask("route-compare", RefreshEditorsAsync()));
+        AddAction(actions, "再比較", () => RefreshEditorsAsync());
         AddAction(actions, "← 選択差分", () => CopySelectionAsync(false));
         actions.Children.Add(CopyRightButton);
         CopyRightButton.Click += async (_, _) => await GuardAsync(() => CopySelectionAsync(true));
-        AddAction(actions, "左を保存", () => ObserveCriticalTextSaveTask("左を保存", SaveAsync(false)));
-        AddAction(actions, "右を保存", () => ObserveCriticalTextSaveTask("右を保存", SaveAsync(true)));
-        AddAction(actions, "左を外部保存", () => ObserveCriticalTextSaveTask("左を外部保存", SaveTextAsAsync(false)));
-        AddAction(actions, "右を外部保存", () => ObserveCriticalTextSaveTask("右を外部保存", SaveTextAsAsync(true)));
+        AddAction(actions, "左を保存", () => SaveAsync(false));
+        AddAction(actions, "右を保存", () => SaveAsync(true));
+        AddAction(actions, "左を外部保存", () => SaveTextAsAsync(false));
+        AddAction(actions, "右を外部保存", () => SaveTextAsAsync(true));
         AddAction(actions, "自動マージ", MergeThreeWayAsync);
         AddAction(actions, "マージ開始", () => RestartMergeAsync(false));
-        AddAction(actions, "アーカイブ作成", () => ObserveCriticalTextSaveTask("archive-create", CreateArchiveAsync()));
+        AddAction(actions, "アーカイブ作成", () => CreateArchiveAsync());
         AddAction(actions, "中止", () => { StopAllOperations(); return Task.CompletedTask; });
         top.Children.Add(actions);
         var projectActions = new WrapPanel();
-        AddAction(projectActions, "プロジェクトを開く", () => ObserveCriticalTextSaveTask("project-open", OpenProjectAsync()));
-        AddAction(projectActions, "プロジェクトを保存", () => ObserveCriticalTextSaveTask("project-save", SaveProjectAsync()));
+        AddAction(projectActions, "プロジェクトを開く", () => OpenProjectAsync());
+        AddAction(projectActions, "プロジェクトを保存", () => SaveProjectAsync());
         AddAction(projectActions, "比較の設定…", EditProjectOptionsAsync);
         projectActions.Children.Add(_externalFormat);
         foreach (var item in new Control[] { _folderMode, _excludes, _showFilteredDirectories }) { item.Margin = new Thickness(8, 4); projectActions.Children.Add(item); }
@@ -444,7 +444,7 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         InitializeFolderView();
         CompareButton.Click += async (_, _) => await GuardAsync(async () =>
         {
-            try { await ObserveCriticalTextSaveTask("path-compare", ComparePathsAsync()); }
+            try { await ComparePathsAsync(); }
             finally { _selectFilesPinned = false; UpdateComparisonToolbarHeight(); }
         });
         _directoryList.DoubleTapped += async (_, _) => await GuardAsync(async () =>
@@ -903,7 +903,7 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
     }
     private async Task SaveProjectAsync()
     {
-        var path = ProjectPathPicker is { } picker ? await picker(false) : await SavePathAsync("比較プロジェクトを保存", "comparison.diffbeacon.json");
+        var path = await SavePathAsync("比較プロジェクトを保存", "comparison.diffbeacon.json");
         if (path is null) return;
         if (_owner is MainWindow window) await window.SaveWorkspaceAsync(path);
         else { EnsureArchiveDraftSaved(); await WorkspaceStore.SaveAsync(path, CaptureProject()); }
@@ -911,13 +911,8 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
     }
     private async Task OpenProjectAsync()
     {
-        string? path;
-        if (ProjectPathPicker is { } picker) path = await picker(true);
-        else
-        {
-            var paths = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "比較プロジェクトを開く" });
-            path = paths.Count > 0 ? paths[0].TryGetLocalPath() : null;
-        }
+        var paths = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "比較プロジェクトを開く" });
+        var path = paths.Count > 0 ? paths[0].TryGetLocalPath() : null;
         if (path is null) return;
         if (_owner is MainWindow window) await window.OpenWorkspaceAsync(path);
         else

@@ -1,7 +1,7 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
 
-  <!-- テストプロジェクト（名前が Tests で終わる）だけに適用する。旧 E2E と FakeProvider には影響させない。 -->
+  <!-- テストプロジェクト（名前が Tests で終わる）だけに適用する。 -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <OutputType>Exe</OutputType>
     <IsAotCompatible>false</IsAotCompatible>

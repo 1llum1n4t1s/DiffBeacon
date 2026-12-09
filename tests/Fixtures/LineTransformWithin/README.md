@@ -16,6 +16,6 @@ captured-public-actual.ndjson / captured-public-probes.ndjson は採用前のPur
 & <Python3.12以上> <fixture>/reproduce.py --repo <repo> --reference-zip <repo>/tests/Fixtures/LineTransformReplace/reference-source.zip --output <fresh-external-task-Temp>/native-run --compiler <absolute-cl.exe> --vcvars <absolute-vcvars64.bat>
 ```
 
-正式配置ではsibling ZIP defaultを使用できる。外部stageでは --reference-zip を明示する。capture/reproduceはportable projectRoot/siblingZIP/defaultと明示repo/outputを使い、固定C既定値・Gitobjects不要。fresh-only outputはrepo/fixture/.codex/resolvedCODEX_HOME内部、dotwork祖先、artifacts名、reparse/linkを拒否する。compiler/vcvarsは明示が必須。通常の検証は固定原本を読み、nativeを再採取しない。製品での実測範囲は[移植状況](../../../Docs/MIGRATION.md)と[E2Eの手順](../../DiffBeacon.E2E/README.md)を参照する。macOS/他compilerでの再採取は未検証。
+正式配置ではsibling ZIP defaultを使用できる。外部stageでは --reference-zip を明示する。capture/reproduceはportable projectRoot/siblingZIP/defaultと明示repo/outputを使い、固定C既定値・Gitobjects不要。fresh-only outputはrepo/fixture/.codex/resolvedCODEX_HOME内部、dotwork祖先、artifacts名、reparse/linkを拒否する。compiler/vcvarsは明示が必須。通常の検証は固定原本を読み、nativeを再採取しない。製品での実測範囲は[移植状況](../../../Docs/MIGRATION.md)を参照する（旧E2Eは削除済み）。macOS/他compilerでの再採取は未検証。
 
 再採取は新しい作業別の外部Tempへ出力し、固定原本を上書きしない。検証証拠と復元資料は必要最小限を外部へ保持し、用途を終えた一時物は共通ExactTrashで清掃する。正式fixtureの近い .gitattributes とfixed-manifestは全fileの原本bytesを保護する。

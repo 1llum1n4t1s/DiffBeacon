@@ -4,11 +4,10 @@
 
 7z/RAR/暗号化ZIPの終端原本は既存 [Archives manifest](../manifest.json) の固定SHA・MIT・原本URLを引き継ぎます。`.Z` 作成と独立復号は既存 [ncompress reference source](../TarZ/reference-source/) と同じ明示referenceを使います。製品に外部toolを追加しません。各層の全復号bytes/size/SHAと終端原本を固定し、標準 `zlib`/`bz2`/`zipfile` と公式ncompressの別プロセスで照合します。
 
-リポジトリrootから既存referenceを明示して再生成します。変更後はmanifest SHA・oracle・E2E・実効Git属性を照合してください。
+リポジトリrootから既存referenceを明示して再生成します。変更後はmanifest SHA・実効Git属性を照合し、`tests/DiffBeacon.Providers.Tests` を実行してください。
 
 ```powershell
 python tests/Fixtures/Archives/Wrappers/regenerate.py --z-reference <existing-ncompress>
-python tests/DiffBeacon.E2E/archive_wrapper_verifier.py --root tests/Fixtures/Archives/Wrappers --decoder <existing-ncompress> --output artifacts/local/wrapper-oracle
 ```
 
 nearest `.gitattributes` はbinary/manifest/licenseへ `-text !eol` を指定し、祖先の `manifest.json text eol=lf` を上書きします。`git check-attr text eol` と filtered/no-filter `git hash-object` 一致、親stage/commit後のGitblob rawSHAを確認します。E2Eはmanifestと全inputの固定SHA、全entry export、compare、repack、extract、誤password/破損時のstdout空と入力・既存出力保護を保存します。

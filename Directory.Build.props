@@ -13,8 +13,4 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'DiffBeacon.App' or '$(MSBuildProjectName)' == 'DiffBeacon.E2E'">
-    <Compile Include="$(MSBuildThisFileDirectory)build/DevelopmentOutputGuard.cs" Link="DevelopmentOutputGuard.cs" />
-    <AssemblyMetadata Include="DiffBeaconDevelopmentWorkRoot" Value="$(DiffBeaconWorkRoot)" Condition="'$(DiffBeaconWorkRoot)' != ''" />
-  </ItemGroup>
 </Project>

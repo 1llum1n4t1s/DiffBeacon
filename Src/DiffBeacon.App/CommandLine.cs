@@ -21,15 +21,9 @@ internal static class CommandLine
                     + "--compare LEFT RIGHT [--ignore-case] [--ignore-space] [--ignore-blank] [--ignore-regex PATTERN] [--ignore-numbers] [--comments cstyle|csharp|python|xml|none] [--whitespace none|trim|changes|all] [--no-separators] [--separators TEXT] [--substitute PATTERN REPLACEMENT] [--max-work N]\n"
                     + "独立三者Text: --compare LEFT RIGHT --middle MIDDLE --independent-text [--pair left-middle|middle-right|left-right] [comparison options]\n"
                     + "--word-diff LEFT RIGHT [--word-level] [--ignore-case] [--ignore-numbers] [--whitespace none|changes|all] [--eol strict|ignore|space] [--no-separators] [--separators TEXT] [--max-work N]\n"
-                    + "開発用: --gnu-line-script INPUT_JSON [--max-work N]\n"
-                    + "開発用: --image-line-script INPUT_JSON [--max-work N]\n"
-                    + "開発用: --image-overlay-script INPUT_JSON [--max-work 0..256000000] [--cancel-after-clock 1..16]（mode0..3、個別epoch clock）\n"
-                    + "開発用: --image-align LEFT [MIDDLE] RIGHT [--horizontal] [--threshold X] [--block-size N]\n"
-                    + "開発用: --image-regions LEFT [MIDDLE] RIGHT [--block-size N] [--threshold X] [--left-frame N [--middle-frame N] --right-frame N] [--highlight-alpha X] [--selected-region N]\n"
-                    + "開発用: --image-copy LEFT [MIDDLE] RIGHT --script SCRIPT_JSON [--hashes-only]\n"
                     + "画像の行・列整列: --image / --report-project に --insertion-deletion-mode none|vertical|horizontal\n"
-                    + "画像ワイプ: --image / --image-regions / --report-project に --wipe-mode vertical|horizontal と --wipe-position N（vertical=Y、horizontal=X、非負整数）\n"
-                    + "画像overlay: --image / --image-regions / --report-project に --overlay-mode none|xor|alpha|anim、--overlay-alpha X（0～1）、--overlay-blink true|false、--overlay-period N / --blink-period N（200～8000ms）\n"
+                    + "画像ワイプ: --image / --report-project に --wipe-mode vertical|horizontal と --wipe-position N（vertical=Y、horizontal=X、非負整数）\n"
+                    + "画像overlay: --image / --report-project に --overlay-mode none|xor|alpha|anim、--overlay-alpha X（0～1）、--overlay-blink true|false、--overlay-period N / --blink-period N（200～8000ms）\n"
                     + "画像の差分色: --image / --report-project に --highlight-alpha X（0～1、既定0.7）\n"
                     + "--directory / --folder LEFT RIGHT [--middle MIDDLE] [folder options]\n--binary LEFT RIGHT\n--image LEFT [MIDDLE] RIGHT [--left-frame N [--middle-frame N] --right-frame N] [--threshold X] [--block-size N] [--left-orientation ANGLE,HORIZONTAL,VERTICAL] [--middle-orientation ANGLE,HORIZONTAL,VERTICAL] [--right-orientation ANGLE,HORIZONTAL,VERTICAL] [--left-offset X,Y [--middle-offset X,Y] --right-offset X,Y]\n"
                     + "--provider ID LEFT RIGHT\n--external-provider EXE LEFT RIGHT FORMAT\n"
@@ -43,18 +37,11 @@ internal static class CommandLine
                     + "archive create/repack gzip output: --output-gzip-name-code-page N\narchive read options: --gzip-name-code-page N --gzip-payload-kind auto|file|tar --compression-payload-kind auto|file|tar\narchive compare right overrides: --right-gzip-name-code-page N --right-gzip-payload-kind auto|file|tar --right-compression-payload-kind auto|file|tar\n"
                     + "--merge BASE LEFT RIGHT OUTPUT\n--merge-select BASE LEFT RIGHT OUTPUT LEFT|BASE|RIGHT\n--patch-create LEFT RIGHT OUTPUT\n--patch-apply SOURCE PATCH OUTPUT\n"
                     + "--archive-source-list DESCRIPTOR_JSON [--password-stdin]\n--archive-source-entry DESCRIPTOR_JSON ENTRY OUTPUT [--password-stdin]\n--archive-source-repack DESCRIPTOR_JSON OUTPUT [--output-gzip-name-code-page N] [--password-stdin]\n--archive-source-extract DESCRIPTOR_JSON NEW_DIRECTORY [--password-stdin]\n"
-                    + "--self-test OUTPUT_DIRECTORY\nExit: 0 equal/success, 1 differences/conflicts, 2 error");
+                    + "Exit: 0 equal/success, 1 differences/conflicts, 2 error");
                 return 0;
             }
             var command = args[0];
             if (command == "--word-diff") return await WordDiffCommands.RunAsync(args);
-            if (command == "--gnu-line-script") return await GnuLineCommands.RunAsync(args);
-            if (command == "--image-wipe-script") return await ImageWipeCommands.RunAsync(args);
-            if (command == "--image-overlay-script") return await ImageOverlayCommands.RunAsync(args);
-            if (command == "--image-line-script") return await ImageLineCommands.RunAsync(args);
-            if (command == "--image-align") return await ImageAlignmentCommands.RunAsync(args);
-            if (command == "--image-regions") return await ImageRegionCommands.RunAsync(args);
-            if (command == "--image-copy") return await ImageCopyCommands.RunAsync(args);
             if (command == "--image") return await ImageCommands.RunAsync(args);
             if (command == "--package-project") return await PackageCommands.RunAsync(args);
             if (command == "--report-project") return await ReportCommands.RunAsync(args);

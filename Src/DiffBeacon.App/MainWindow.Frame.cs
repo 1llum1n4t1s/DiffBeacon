@@ -90,7 +90,7 @@ public sealed partial class MainWindow
                 Labeled("&Unix (LF)", null, PaneAction(FrameCommand.EolToUnix)),
                 Labeled("&Mac (CR)", null, PaneAction(FrameCommand.EolToMac))),
             Separator(),
-            Item("比較を包装(_K)...", null, ShowPackagingDialogAsync),
+            Item("比較を包装(_K)...", null, () => CreatePackagingDialog().ShowDialog(this)),
             Separator(),
             _mergeModeItem = new MenuItem { Header = UiText.Menu("Mer&ge Mode\tF9"), Tag = "Mer&ge Mode\tF9", ToggleType = MenuItemToggleType.CheckBox, InputGesture = new KeyGesture(Key.F9) },
             Separator(),

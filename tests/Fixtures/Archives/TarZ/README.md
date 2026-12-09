@@ -20,12 +20,11 @@
 ```powershell
 python tests/Fixtures/Archives/TarZ/regenerate.py --ncompress <公式5.1decoder> --legacy-ncompress <公式4.1-C対応encoder> --sevenzip <full7z> --output artifacts/tar-z-regenerated
 pwsh -NoProfile -File build/Build-ZReference.ps1 -OutputDirectory artifacts/z-reference/local
-dotnet run --project tests/DiffBeacon.E2E/DiffBeacon.E2E.csproj -c Release --no-build -- --tar-z-only --z-reference artifacts/z-reference/local/ncompress.exe --z-sevenzip <full7z> --output artifacts/e2e/tar-z
 ```
 
 reference buildは固定5.1原本だけをWindows MSVC／macOS clangでhost architectureにコンパイルする。5.1原本は上流のMSVC/binary stdio対応を含むため追加shimなし。macOSの出力は`ncompress`。build.logとbuild-proof.jsonにsource／patchlevel／compiler／decoder SHA・引数・exitを残す。通常.NET buildや製品起動にC/compiler/tool探索を追加しない。
 
-限定E2Eは通常CLI全39原本、全entry bytes、standard archive／tar／tar-metadata provider、create/repack/entry/extract、独立reference decoder＋Python stdlibのTAR metadata、壊れたheader/code/TAR、既存出力保護、包装metadataと相対入力の再読込みを検証する。`--z-sevenzip`はローカル第二decoderの追加照合。CIは`--z-reference`を必須にして各hostで独立writer復号する。限定は全体E2Eの代替ではない。
+固定39原本は `tests/DiffBeacon.Providers.Tests` が読み、全entry bytesとwriter往復を確認する。旧E2Eにあった独立reference decoderによるwriter出力の復号は削除済みで、必要なら上記のreference buildを手元で実行して照合する。
 
 ZはCRC・宣言長・明示EOFを持たず、全semantic改変や末尾paddingの全欠損検出を保証しない。padding zeroを形式の必須条件にしない。private codecの全read分割位置・Flush故障・leaveOpenを直接叩く単体試験は実施していない。通常TarReader/TarWriterの分割I/Oと公開サービスの上限・取消・atomic保存経路、ソースの契約確認を区別する。
 

@@ -56,7 +56,6 @@ public sealed class ArchivePanel : UserControl, IDisposable
     public IReadOnlyList<ArchiveEntryDifference> Rows { get; private set; } = [];
     public string PreviewText => _preview.Text ?? "";
     public string StatusText => _status.Text ?? "";
-    internal ArchiveWritePickerInjection? ArchiveWritePickers { get; set; }
     internal Func<Task<string?>>? ExtractionParentPathPicker { get; set; }
     internal Action<string, Task>? ButtonTaskObserved { get; set; }
     internal Action? RefreshReadyForAdoption { get; set; }
@@ -329,7 +328,7 @@ public sealed class ArchivePanel : UserControl, IDisposable
     {
         var top = TopLevel.GetTopLevel(this); if (top is null) return;
         var confirmed = rightSide ? _confirmedRight : _confirmedLeft;
-        var path = await ArchiveWritePickerInjection.SaveAsync(top, new FilePickerSaveOptions { Title = "非暗号化アーカイブへ再梱包", SuggestedFileName = "repacked.7z", ShowOverwritePrompt = true, FileTypeChoices = ArchivePickers.FileTypes }, ArchiveWritePickers);
+        var path = await ArchiveWritePicker.SaveAsync(top, new FilePickerSaveOptions { Title = "非暗号化アーカイブへ再梱包", SuggestedFileName = "repacked.7z", ShowOverwritePrompt = true, FileTypeChoices = ArchivePickers.FileTypes });
         if (path is null) return;
         ManagedArchiveWriteOptions? writeOptions = null;
         if (!path.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)

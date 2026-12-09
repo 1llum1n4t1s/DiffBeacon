@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     private Button PackagingButton()
     {
         var button = new Button { Content = "比較を包装…", Margin = new Thickness(8, 0), Name = "package-comparisons" };
-        button.Click += async (_, _) => await ShowPackagingDialogAsync();
+        button.Click += async (_, _) => await CreatePackagingDialog().ShowDialog(this);
         Closed += (_, _) => { _temporaryPackagesClosed = true; _packagingOperation?.Cancel(); DeleteTemporaryPackages(); };
         return button;
     }
@@ -59,7 +59,8 @@ public sealed partial class MainWindow
         save.Click += async (_, _) =>
         {
             if (_packaging) return;
-            var path = await PickPackagingPathAsync();
+            var file = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { Title = "比較文書の包装先", SuggestedFileName = "comparison.zip", FileTypeChoices = ArchivePickers.FileTypes, ShowOverwritePrompt = true });
+            var path = file?.TryGetLocalPath();
             if (path is null) return;
             await RunAsync(async () => { await PackageFromDialogAsync(dialog, path); return $"保存しました: {path}"; });
         };
@@ -71,7 +72,7 @@ public sealed partial class MainWindow
         async Task RunAsync(Func<Task<string>> package)
         {
             save.IsEnabled = temporary.IsEnabled = false; cancel.Content = UiText.Phrase("&Abort"); status.Text = "比較文書を包装しています…";
-            try { var task = package(); PackageTaskObserved?.Invoke(task); status.Text = await task; }
+            try { status.Text = await package(); }
             catch (Exception ex) { status.Text = ex is OperationCanceledException ? "包装を中止しました。" : ex.Message; }
             finally { save.IsEnabled = temporary.IsEnabled = true; cancel.Content = UiText.Phrase("Close"); }
         }

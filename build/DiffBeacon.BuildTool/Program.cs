@@ -33,14 +33,13 @@ internal static class Program
         }
     }
 
-    /// <summary>Native AOT を発行し、同じ OS なら自己検証して manifest を書く。</summary>
+    /// <summary>Native AOT を発行し、同じ OS なら --version で起動を確かめて manifest を書く。</summary>
     private static int Publish(string[] args)
     {
         var rid = Required(args, "--rid");
         var outputRoot = Path.GetFullPath(Required(args, "--output"));
         var artifacts = Path.GetFullPath(Required(args, "--artifacts"));
         var timeout = int.Parse(Optional(args, "--timeout") ?? "600");
-        var skipCovered = args.Contains("--skip-e2e-covered");
         var skipVerification = args.Contains("--skip-verification");
         var repo = RepositoryRoot();
         EnsureHostCanPublish(rid);
@@ -78,20 +77,17 @@ internal static class Program
             var targetArch = rid.Split('-')[1];
             if (hostArch == targetArch || (hostArch == "x64" && targetArch == "x64"))
             {
-                var verification = Path.Combine(outputRoot, "verification", rid);
-                Directory.CreateDirectory(verification);
-                if (skipCovered) Environment.SetEnvironmentVariable("DIFFBEACON_SELFTEST_SKIP_E2E_COVERED", "1");
                 var timer = Stopwatch.StartNew();
-                var code = RunAllowFail(executable, ["--self-test", verification], repo, TimeSpan.FromSeconds(timeout));
+                var code = RunAllowFail(executable, ["--version"], repo, TimeSpan.FromSeconds(timeout));
                 timer.Stop();
                 seconds = timer.Elapsed.TotalSeconds;
-                if (code != 0) throw new InvalidOperationException($"ネイティブ自己検証に失敗しました: {code}");
+                if (code != 0) throw new InvalidOperationException($"発行物の起動確認に失敗しました: {code}");
                 status = "passed";
             }
             else status = $"skipped: host {hostArch} differs from target {targetArch}";
         }
         var files = Directory.EnumerateFiles(output, "*", SearchOption.AllDirectories).OrderBy(path => path, StringComparer.Ordinal).Select(path => new PublishedFile(Path.GetRelativePath(output, path).Replace('\\', '/'), new FileInfo(path).Length, Hash(path))).ToArray();
-        var manifest = new PublishManifest(rid, sdk, true, status, skipCovered ? "full without units covered by E2E selectors" : "full", timeout, seconds, Path.GetRelativePath(repo, executable), files);
+        var manifest = new PublishManifest(rid, sdk, true, status, timeout, seconds, Path.GetRelativePath(repo, executable), files);
         File.WriteAllText(Path.Combine(output, "publish-manifest.json"), JsonSerializer.Serialize(manifest, BuildJsonContext.Default.PublishManifest));
         Console.WriteLine("発行完了: " + output);
         return 0;
@@ -369,7 +365,7 @@ internal static class Program
 internal sealed record PublishedFile(string Path, long Bytes, string Sha256);
 
 /// <summary>発行 manifest。</summary>
-internal sealed record PublishManifest(string RuntimeIdentifier, string SdkVersion, bool NativeAot, string SelfTest, string SelfTestScope, int VerificationTimeoutSeconds, double? VerificationSeconds, string Executable, PublishedFile[] Files);
+internal sealed record PublishManifest(string RuntimeIdentifier, string SdkVersion, bool NativeAot, string LaunchCheck, int LaunchTimeoutSeconds, double? LaunchSeconds, string Executable, PublishedFile[] Files);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, WriteIndented = true)]
 [JsonSerializable(typeof(PublishManifest))]

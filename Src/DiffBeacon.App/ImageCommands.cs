@@ -93,7 +93,7 @@ internal static class ImageCommands
             var result = await Task.Run(() => ImageComparisonEngine.Compare(images, numbers, threshold, token, orientations, blockSize, offsets,
                 insertionDeletionMode, highlightAlpha: highlightAlpha, wipe: wipe, displaySettings: display), token);
             // 完了した結果だけ標準出力へ渡し、失敗・取消時に成功JSONを残さない。
-            using var content = display is null ? new MemoryStream() : new ImageRegionCommands.BoundedWipeOutput(token);
+            using var content = display is null ? new MemoryStream() : new BoundedWipeOutput(token);
             using (var writer = new Utf8JsonWriter(content))
             {
                 writer.WriteStartObject();
@@ -144,5 +144,18 @@ internal static class ImageCommands
             return result.Different ? 1 : 0;
         }
         finally { Console.CancelKeyPress -= handler; }
+    }
+
+    private sealed class BoundedWipeOutput(CancellationToken token) : MemoryStream
+    {
+        private void Check(int count)
+        {
+            token.ThrowIfCancellationRequested();
+            if (count > ProjectReport.MaximumBytes - Length)
+                throw new InvalidOperationException("表示診断JSONは32 MiBまでです。");
+        }
+        public override void Write(byte[] buffer, int offset, int count) { Check(count); base.Write(buffer, offset, count); }
+        public override void Write(ReadOnlySpan<byte> buffer) { Check(buffer.Length); base.Write(buffer); }
+        public override void WriteByte(byte value) { Check(1); base.WriteByte(value); }
     }
 }

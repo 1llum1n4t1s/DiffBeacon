@@ -10,7 +10,7 @@ public sealed partial class ComparisonPane
 {
     private async Task CreateArchiveAsync()
     {
-        var path = await ArchiveWritePickerInjection.SaveAsync(_owner, new FilePickerSaveOptions { Title = "非暗号化アーカイブを作成", SuggestedFileName = "archive.7z", ShowOverwritePrompt = true, FileTypeChoices = ArchivePickers.FileTypes }, ArchiveWritePickers);
+        var path = await ArchiveWritePicker.SaveAsync(_owner, new FilePickerSaveOptions { Title = "非暗号化アーカイブを作成", SuggestedFileName = "archive.7z", ShowOverwritePrompt = true, FileTypeChoices = ArchivePickers.FileTypes });
         if (_disposed) throw new OperationCanceledException("アーカイブ作成の比較タブは閉じています。");
         if (path is null) return;
         string source; ManagedArchiveWriteOptions? writeOptions = null;
@@ -22,7 +22,7 @@ public sealed partial class ComparisonPane
             && path.EndsWith(".Z", StringComparison.OrdinalIgnoreCase);
         if (singleGZip || singleBZip2 || singleZ)
         {
-            var selected = await ArchiveWritePickerInjection.FileAsync(_owner, new FilePickerOpenOptions { Title = "圧縮して保存するファイルを選択", AllowMultiple = false }, ArchiveWritePickers);
+            var selected = await ArchiveWritePicker.FileAsync(_owner, new FilePickerOpenOptions { Title = "圧縮して保存するファイルを選択", AllowMultiple = false });
             if (_disposed) throw new OperationCanceledException("アーカイブ作成の比較タブは閉じています。");
             if (selected is null) return;
             source = selected;
@@ -35,7 +35,7 @@ public sealed partial class ComparisonPane
         }
         else
         {
-            var selected = await ArchiveWritePickerInjection.FolderAsync(_owner, new FolderPickerOpenOptions { Title = "アーカイブへ保存するフォルダーを選択" }, ArchiveWritePickers);
+            var selected = await ArchiveWritePicker.FolderAsync(_owner, new FolderPickerOpenOptions { Title = "アーカイブへ保存するフォルダーを選択" });
             if (_disposed) throw new OperationCanceledException("アーカイブ作成の比較タブは閉じています。");
             if (selected is null) return;
             source = selected;

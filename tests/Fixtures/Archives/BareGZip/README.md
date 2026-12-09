@@ -56,4 +56,4 @@ headless自己検証は実ボタンの初回名前再試行／再比較、階層
 
 名前なし／空のfallbackは、SDK一般の`GetDefaultName3`より近いローカル実装 [Merge7zCommon.cpp](../../../../ArchiveSupport/Merge7z/Merge7zCommon.cpp) の `GetDefaultName`（363〜399行）と [Merge7z.cpp](../../../../ArchiveSupport/Merge7z/Merge7z.cpp) の `arc.DefaultName`上書き経路を参照します。gzipのAddExtensionが`*`である場合、物理logical basenameの最後のdotからsuffixを除去し、dotがなければ`noname`です。`file.gz`／magic-onlyの`file.bin`は`file`、拡張子なしは`noname`、`.gz`単独は空名になるため現行の安全なentry-path検査で拒否します。SDKの`~`追加やTrimRightをこのローカル契約へ混ぜません。これも旧DLLの実行同等性を確認したという意味ではありません。
 
-この変更の出力は既存対応形式へのrepackです。裸`.gz`の単一file writer、directory／複数entryの拒否と独立復号を伴うwriter検証は未対応です。`.gz`出力pickerやwriter完了を主張しません。限定・全体の正確な呼出しは [E2E手順](../../../DiffBeacon.E2E/README.md) を参照してください。
+この変更の出力は既存対応形式へのrepackです。裸`.gz`の単一file writer、directory／複数entryの拒否と独立復号を伴うwriter検証は未対応です。`.gz`出力pickerやwriter完了を主張しません。旧E2Eの呼出しは削除済みです。

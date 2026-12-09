@@ -93,8 +93,8 @@ public sealed partial class ComparisonPane
                 window.IndependentTextInputOperationObserved?.Invoke(opening); await opening;
             }
         });
-        _middleSave.Click += async (_, _) => await GuardAsync(() => ObserveCriticalTextSaveTask((string)_middleSave.Content!, SaveWorkingTextAsync(1)));
-        _middleSaveAs.Click += async (_, _) => await GuardAsync(() => ObserveCriticalTextSaveTask("中央を外部保存", SaveTextAsAsync(1)));
+        _middleSave.Click += async (_, _) => await GuardAsync(() => SaveWorkingTextAsync(1));
+        _middleSaveAs.Click += async (_, _) => await GuardAsync(() => SaveTextAsAsync(1));
         _textRole.SelectionChanged += (_, _) => { InvalidateTextSave(); if (_textRole.SelectedIndex == 1) _mode.SelectedIndex = 1; RefreshIndependentControls(); };
         _textPair.SelectionChanged += async (_, _) =>
         {

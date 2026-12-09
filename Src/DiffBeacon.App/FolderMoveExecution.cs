@@ -6,9 +6,6 @@ public static partial class FolderOperations
 {
     private const string MoveRetiredPrefix = ".diffbeacon-move-";
 
-    // 自己検証が、退避と改名の間の失敗や別ボリュームを再現するための差し込み口。通常は null。
-    internal static Action<string, string>? MoveStageObserver;
-    internal static Func<string, string>? MoveVolumeObserver;
 
     private static async Task<FolderMoveResult> ExecuteMoveCoreAsync(FolderMovePlan movePlan,
         Action<string>? validateSource, Action<string>? validateDestination,
@@ -102,7 +99,6 @@ public static partial class FolderOperations
                 RefreshDestinationParents(entry.DestinationPath);
             }
 
-            MoveStageObserver?.Invoke("beforeCleanup", plan.SourceRoot);
             // 空になった統合元だけを深い順に非再帰で消す。再帰削除はしない。
             foreach (var entry in plan.Entries.Reverse())
             {
@@ -187,23 +183,19 @@ public static partial class FolderOperations
                 var retired = Path.Combine(Path.GetDirectoryName(destination)!, MoveRetiredPrefix + Guid.NewGuid().ToString("N") + ".tmp");
                 destinationGuard?.Invoke(retired);
                 RejectLinks(retired);
-                MoveStageObserver?.Invoke("beforeRetire", destination);
                 Guard(token, validateContext);
                 RenameMoveFile(destination, retired);
                 mutated = true;
                 // ここから改名の完了まではcallbackも取消も受け付けない。途中で止めると移動先が退避名のまま残る。
                 try
                 {
-                    MoveStageObserver?.Invoke("retired", retired);
                     await RequireReplacedAsync(retired, items, plan.Limits, budget, CancellationToken.None).ConfigureAwait(false);
-                    MoveStageObserver?.Invoke("beforeReplaceRename", retired);
                     RenameMoveFile(entry.SourcePath, destination);
                 }
                 catch (Exception exception) when (IsCopyFailure(exception))
                 {
                     try
                     {
-                        MoveStageObserver?.Invoke("beforeRestore", retired);
                         RenameMoveFile(retired, destination);
                     }
                     catch (Exception restore) when (IsCopyFailure(restore))
@@ -217,7 +209,6 @@ public static partial class FolderOperations
                 RecordMoved(entry, true);
                 try
                 {
-                    MoveStageObserver?.Invoke("beforeDeleteRetired", retired);
                     DeleteReplacedDestination(retired, items[0].Snapshot.Kind, plan.Limits.MaximumEntries);
                 }
                 catch (Exception exception) when (IsCopyFailure(exception))
@@ -323,7 +314,7 @@ public static partial class FolderOperations
         }
     }
 
-    private static string Volume(string path) => MoveVolumeObserver?.Invoke(path) ?? MoveVolume(path);
+    private static string Volume(string path) => MoveVolume(path);
 
     private static string DestinationVolume(FolderCopyEntry entry)
     {
