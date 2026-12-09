@@ -18,7 +18,7 @@ public sealed partial class ComparisonPane
     private ScrollViewer? _folderActionBar;
     private readonly CheckBox _showFilteredDirectories = new() { Content = "除外項目を表示" };
     private readonly TextBlock _folderCopySummary = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8) };
-    private readonly List<Button> _folderCopyButtons = [];
+    private readonly List<Control> _folderCopyButtons = [];
     private readonly List<Control> _folderTwoWayControls = [];
     private readonly ComboBox _folderDirection = new()
     {
@@ -127,19 +127,26 @@ public sealed partial class ComparisonPane
         _directoryList.SelectionMode = SelectionMode.Multiple;
         _directoryList.SelectionChanged += (_, _) => InvalidateFolderCopy(false);
         var actions = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
-        Add("← 選択をすべてコピー", false, DirectoryCopyMode.All);
-        Add("選択をすべてコピー →", true, DirectoryCopyMode.All);
-        Add("← 選択の差分をコピー", false, DirectoryCopyMode.DifferencesOnly);
-        Add("選択の差分をコピー →", true, DirectoryCopyMode.DifferencesOnly);
-        AddMove("← 選択項目を移動", false);
-        AddMove("選択項目を移動 →", true);
-        AddTrash("左側の差分ファイルをゴミ箱へ", DirectoryCopyDirection.LeftToRight);
-        AddTrash("右側の差分ファイルをゴミ箱へ", DirectoryCopyDirection.RightToLeft);
+        var menu = new ContextMenu();
+        // ツールバーの下に常時出すのは「すべてコピー」の2つだけ（3つ比較では方向を選んで1つ）。
+        // 差分コピー・移動・ゴミ箱は、一覧の右クリックから使う（誤操作しやすいゴミ箱を常時のボタンに置かない）。
+        AddTwoWay("← 選択をすべてコピー", CopyAction(false, DirectoryCopyMode.All), bar: true);
+        AddTwoWay("選択をすべてコピー →", CopyAction(true, DirectoryCopyMode.All), bar: true);
         actions.Children.Add(_folderDirection); _folderThreeWayControls.Add(_folderDirection);
-        AddThreeWay("選択をすべてコピー", DirectoryCopyMode.All);
-        AddThreeWay("選択の差分をコピー", DirectoryCopyMode.DifferencesOnly);
-        AddThreeWayMove("選択項目を移動");
-        AddThreeWayTrash("選択側の差分ファイルをゴミ箱へ");
+        AddThreeWay("選択をすべてコピー", CopyDirectionAction(DirectoryCopyMode.All), bar: true);
+        AddMenuSeparator();
+        AddTwoWay("← 選択の差分をコピー", CopyAction(false, DirectoryCopyMode.DifferencesOnly));
+        AddTwoWay("選択の差分をコピー →", CopyAction(true, DirectoryCopyMode.DifferencesOnly));
+        AddThreeWay("選択の差分をコピー", CopyDirectionAction(DirectoryCopyMode.DifferencesOnly));
+        AddMenuSeparator();
+        AddTwoWay("← 選択項目を移動", MoveAction(DirectoryCopyDirection.RightToLeft));
+        AddTwoWay("選択項目を移動 →", MoveAction(DirectoryCopyDirection.LeftToRight));
+        AddThreeWay("選択項目を移動", MoveDirectionAction());
+        AddMenuSeparator();
+        AddTwoWay("左側の差分ファイルをゴミ箱へ", TrashAction(DirectoryCopyDirection.LeftToRight));
+        AddTwoWay("右側の差分ファイルをゴミ箱へ", TrashAction(DirectoryCopyDirection.RightToLeft));
+        AddThreeWay("選択側の差分ファイルをゴミ箱へ", TrashDirectionAction());
+        _directoryList.ContextMenu = menu;
         _folderDirection.SelectionChanged += (_, _) => InvalidateFolderCopy(false);
         InitializeFolderTree(actions);
         // 操作ボタンは役割ごとに並び、ボタン自体は小さく揃える（文字と高さが画面ごとに違わないよう共通の大きさにする）。
@@ -168,79 +175,54 @@ public sealed partial class ComparisonPane
                     InvalidateFolderCopy(true);
             };
 
-        void Add(string title, bool toRight, DirectoryCopyMode mode)
+        Func<Task> CopyAction(bool toRight, DirectoryCopyMode mode)
+            => () => Track(CopyFolderSelectionAsync(toRight, mode), task => PendingFolderCopy = task, () => PendingFolderCopy);
+
+        Func<Task> CopyDirectionAction(DirectoryCopyMode mode)
+            => () => _folderDirection.SelectedIndex is < 0 or > 5 ? Task.CompletedTask
+                : Track(CopyFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex, mode), task => PendingFolderCopy = task, () => PendingFolderCopy);
+
+        Func<Task> MoveAction(DirectoryCopyDirection direction)
+            => () => Track(MoveFolderDirectionAsync(direction), task => PendingFolderMove = task, () => PendingFolderMove);
+
+        Func<Task> MoveDirectionAction()
+            => () => _folderDirection.SelectedIndex is < 0 or > 5 ? Task.CompletedTask
+                : Track(MoveFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex), task => PendingFolderMove = task, () => PendingFolderMove);
+
+        Func<Task> TrashAction(DirectoryCopyDirection direction)
+            => () => Track(TrashFolderDirectionAsync(direction), task => PendingFolderTrash = task, () => PendingFolderTrash);
+
+        Func<Task> TrashDirectionAction()
+            => () => _folderDirection.SelectedIndex is < 0 or > 5 ? Task.CompletedTask
+                : Track(TrashFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex), task => PendingFolderTrash = task, () => PendingFolderTrash);
+
+        // 実行中のタスクを Pending* に公開し、終わったら（自分のままなら）外す。ボタンと右クリックで同じ経路を通す。
+        static async Task Track(Task task, Action<Task?> set, Func<Task?> get)
         {
-            var button = new Button { Content = title, Margin = new Thickness(4) };
-            button.Click += async (_, _) =>
-            {
-                var task = CopyFolderSelectionAsync(toRight, mode);
-                PendingFolderCopy = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderCopy, task)) PendingFolderCopy = null; }
-            };
-            _folderCopyButtons.Add(button); _folderTwoWayControls.Add(button); actions.Children.Add(button);
+            set(task);
+            try { await task; } finally { if (ReferenceEquals(get(), task)) set(null); }
         }
 
-        void AddThreeWay(string title, DirectoryCopyMode mode)
+        // 2つ比較用。bar が真ならツールバーの下にも置き、いずれも右クリックメニューに入れる。
+        void AddTwoWay(string title, Func<Task> run, bool bar = false) => AddAction(title, run, threeWay: false, bar);
+        void AddThreeWay(string title, Func<Task> run, bool bar = false) => AddAction(title, run, threeWay: true, bar);
+
+        void AddAction(string title, Func<Task> run, bool threeWay, bool bar)
         {
-            var button = new Button { Content = title, Margin = new Thickness(4), IsVisible = false };
-            button.Click += async (_, _) =>
-            {
-                if (_folderDirection.SelectedIndex is < 0 or > 5) return;
-                var task = CopyFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex, mode);
-                PendingFolderCopy = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderCopy, task)) PendingFolderCopy = null; }
-            };
-            _folderCopyButtons.Add(button); _folderThreeWayControls.Add(button); actions.Children.Add(button);
+            var visibility = threeWay ? _folderThreeWayControls : _folderTwoWayControls;
+            var item = new MenuItem { Header = title, IsVisible = !threeWay };
+            item.Click += async (_, _) => await run();
+            menu.Items.Add(item); _folderCopyButtons.Add(item); visibility.Add(item);
+            if (!bar) return;
+            var button = new Button { Content = title, Margin = new Thickness(4), IsVisible = !threeWay };
+            button.Click += async (_, _) => await run();
+            _folderCopyButtons.Add(button); visibility.Add(button); actions.Children.Add(button);
         }
 
-        void AddMove(string title, bool toRight)
+        void AddMenuSeparator()
         {
-            var button = new Button { Content = title, Margin = new Thickness(4) };
-            button.Click += async (_, _) =>
-            {
-                var task = MoveFolderDirectionAsync(toRight ? DirectoryCopyDirection.LeftToRight : DirectoryCopyDirection.RightToLeft);
-                PendingFolderMove = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderMove, task)) PendingFolderMove = null; }
-            };
-            _folderCopyButtons.Add(button); _folderTwoWayControls.Add(button); actions.Children.Add(button);
-        }
-
-        void AddThreeWayMove(string title)
-        {
-            var button = new Button { Content = title, Margin = new Thickness(4), IsVisible = false };
-            button.Click += async (_, _) =>
-            {
-                if (_folderDirection.SelectedIndex is < 0 or > 5) return;
-                var task = MoveFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex);
-                PendingFolderMove = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderMove, task)) PendingFolderMove = null; }
-            };
-            _folderCopyButtons.Add(button); _folderThreeWayControls.Add(button); actions.Children.Add(button);
-        }
-
-        void AddTrash(string title, DirectoryCopyDirection direction)
-        {
-            var button = new Button { Content = title, Margin = new Thickness(4) };
-            button.Click += async (_, _) =>
-            {
-                var task = TrashFolderDirectionAsync(direction);
-                PendingFolderTrash = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderTrash, task)) PendingFolderTrash = null; }
-            };
-            _folderCopyButtons.Add(button); _folderTwoWayControls.Add(button); actions.Children.Add(button);
-        }
-
-        void AddThreeWayTrash(string title)
-        {
-            var button = new Button { Content = title, Margin = new Thickness(4), IsVisible = false };
-            button.Click += async (_, _) =>
-            {
-                if (_folderDirection.SelectedIndex is < 0 or > 5) return;
-                var task = TrashFolderDirectionAsync((DirectoryCopyDirection)_folderDirection.SelectedIndex);
-                PendingFolderTrash = task;
-                try { await task; } finally { if (ReferenceEquals(PendingFolderTrash, task)) PendingFolderTrash = null; }
-            };
-            _folderCopyButtons.Add(button); _folderThreeWayControls.Add(button); actions.Children.Add(button);
+            // どのグループも2つ比較・3つ比較の両方に項目があるので、区切りは常に表示してよい。
+            menu.Items.Add(new Separator());
         }
     }
 
@@ -287,7 +269,7 @@ public sealed partial class ComparisonPane
         foreach (var control in _folderTwoWayControls) control.IsVisible = !result.IsThreeWay;
         foreach (var control in _folderThreeWayControls) control.IsVisible = result.IsThreeWay;
         AdoptFolderTreeProjection(candidate.Projection, candidate.Selection);
-        _folderModelStale = false; _folderCopySummary.Text = "Ctrl / Shiftで複数の項目を選択できます。";
+        _folderModelStale = false; _folderCopySummary.Text = "Ctrl / Shiftで複数の項目を選択できます。移動・差分コピー・ゴミ箱は右クリックから使えます。";
         SetSpecialView(_folderView); _views.SelectedItem = _specialTab;
         UpdateFolderTreeControls();
         _status.Text = UiText.Say($"フォルダー比較: {result.Entries.Count} 件");

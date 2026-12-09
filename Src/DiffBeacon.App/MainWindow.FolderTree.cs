@@ -57,10 +57,14 @@ public sealed partial class ComparisonPane
             if (_updatingFolderOptions) return;
             await GuardAsync(() => { SaveFolderDisplayOptions(false); return Task.CompletedTask; });
         };
+        // 展開の操作は頻度が低いので、4つのボタンを1つのメニューにまとめる。
+        var expandMenu = new MenuFlyout();
         Add("すべて展開", "FolderExpandAll", 0);
         Add("異なるフォルダーを展開", "FolderExpandDifferent", 1);
         Add("同じフォルダーを展開", "FolderExpandIdentical", 2);
         Add("すべて折り畳み", "FolderCollapseAll", 3);
+        var expand = new Button { Content = "展開 ▾", Name = "FolderExpandMenu", Margin = new Thickness(4), Flyout = expandMenu };
+        actions.Children.Add(expand); _folderTreeControls.Add(expand);
         _folderTreeMode.Click += async (_, _) => await GuardAsync(() =>
         {
             SaveFolderDisplayOptions(true);
@@ -98,10 +102,10 @@ public sealed partial class ComparisonPane
 
         void Add(string title, string name, int operation)
         {
-            var button = new Button { Content = title, Name = name, Margin = new Thickness(4) };
-            button.Click += async (_, _) => await GuardAsync(() =>
+            var item = new MenuItem { Header = title, Name = name };
+            item.Click += async (_, _) => await GuardAsync(() =>
             { ApplyFolderTreeOperation(operation); return Task.CompletedTask; });
-            actions.Children.Add(button); _folderTreeControls.Add(button);
+            expandMenu.Items.Add(item);
         }
     }
 
