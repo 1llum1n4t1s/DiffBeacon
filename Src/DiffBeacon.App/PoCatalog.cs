@@ -85,12 +85,20 @@ internal sealed class PoCatalog
         return catalogs;
     }
 
-    /// <summary>実行ファイルの横の Translations、または開発時のリポジトリにある Translations/WinMerge。</summary>
-    internal static string? FindDirectory()
+    /// <summary>実行ファイルの横の Translations、macOS の .app の Contents/Resources/Translations、または開発時のリポジトリにある Translations/WinMerge。</summary>
+    internal static string? FindDirectory() => FindDirectory(AppContext.BaseDirectory);
+
+    internal static string? FindDirectory(string startDirectory)
     {
-        var current = new DirectoryInfo(AppContext.BaseDirectory);
+        var current = new DirectoryInfo(startDirectory);
         while (current is not null)
         {
+            // .app の署名・公証のため、データは Contents/MacOS ではなく Contents/Resources に置く。
+            if (current.Name == "MacOS" && current.Parent is { Name: "Contents" } contents)
+            {
+                var resources = Path.Combine(contents.FullName, "Resources", "Translations");
+                if (ContainsCatalogs(resources)) return resources;
+            }
             var flat = Path.Combine(current.FullName, "Translations");
             if (ContainsCatalogs(flat)) return flat;
             var nested = Path.Combine(flat, "WinMerge");

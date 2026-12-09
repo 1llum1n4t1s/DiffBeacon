@@ -3,12 +3,16 @@
 このプロジェクトの利用者に見える変更を記録します。
 形式は Keep a Changelog（https://keepachangelog.com/ja/1.1.0/）に、版番号は Semantic Versioning（https://semver.org/lang/ja/）に従います。
 
-DiffBeacon はまだ独自の版を公開していません。リポジトリ内の `v2.16.58` 以前のタグは、移植元である WinMerge の版です。その変更履歴は[本家 WinMerge のリポジトリ](https://github.com/WinMerge/winmerge)を参照してください。
+DiffBeacon の独自の版は 1.0.0 から始まります。リポジトリ内の `v2.16.58` 以前のタグは、移植元である WinMerge の版です。その変更履歴は[本家 WinMerge のリポジトリ](https://github.com/WinMerge/winmerge)を参照してください。
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
 ### Added
 
+- 版タグの push で、署名付きの Setup.exe（Windows x64 / ARM64）と、署名・公証済みの Mac 向け pkg を配信するようにしました。
+- ヘルプメニューに「更新を確認」を追加しました（Windows・macOS、Velopack、手動のみ）。未保存の変更があると、適用前に確認します。
 - 本家 WinMerge と同じ外枠に寄せました。メニューバー、本家のアイコンのツールバー、左端のロケーションペイン、ペイン上のファイル名の帯、下段の Diff ペインで構成します。
 - 比較タブ上部に、本家と同じ「ファイルまたはフォルダーの選択」欄を追加しました（1番目／2番目／3番目（オプション）の入力、参照、交換、フォルダーのフィルター、「比較」）。
 - 差分タブの本文を直接編集できるようにしました。編集すると少し待って自動で再比較します。祖先のある三者比較と独立三者Textは3ペインで表示します。

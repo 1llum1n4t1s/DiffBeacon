@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <AssemblyName>DiffBeacon</AssemblyName>
     <PublishAot>true</PublishAot>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -13,6 +13,8 @@
     <BuiltInComInteropSupport Condition="$([MSBuild]::IsOSPlatform('Windows'))">true</BuiltInComInteropSupport>
     <DefineConstants Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(DefineConstants);DIFFBEACON_WINDOWS_OCR</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Velopack は AOT 解析の警告を持つアセンブリ単位の IL3053 を出す。更新確認の経路だけが使う。 -->
+    <NoWarn>$(NoWarn);IL3053</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DiffBeacon.Core/DiffBeacon.Core.csproj" />
@@ -25,6 +27,10 @@
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- テーマ（コンパイル済みXAML）を型名で読み込むため、発行時の削減で型が消えないよう丸ごと保持する（BeaconApplication.AvaloniaEditTheme）。 -->
     <TrimmerRootAssembly Include="AvaloniaEdit" />
+    <!-- 更新の確認（メニューから手動）。Velopack は発行時の削減で消えないよう丸ごと保持する。VelopackUpdateDialog.Avalonia 1.0.25 は Avalonia 12.2.1 を要求するので 1.0.24 に留める。 -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.24" />
+    <TrimmerRootAssembly Include="Velopack" />
     <PackageReference Include="TiffLibrary" Version="0.6.65" />
     <None Include="TiffLibrary.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="JpegLibrary.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -8,7 +8,9 @@ Windows x64 / ARM64、macOS 14.0 以降（Apple Silicon）。macOS Intel は配�
 
 ## 入手と起動
 
-[GitHub Actions](https://github.com/1llum1n4t1s/DiffBeacon/actions) の成功した `.NET CI` のうち、全構成で検証した実行から `DiffBeacon-<RID>` を取得します。署名・公証のない検証用ビルドです。
+版タグの push で、署名付きの `Setup.exe`（Windows x64 / ARM64）と、署名・公証済みの Mac 向け pkg を配信します。インストールした DiffBeacon は、ヘルプメニューの「更新を確認」から更新できます（起動時の自動確認はしません）。
+
+開発中のビルドは、[GitHub Actions](https://github.com/1llum1n4t1s/DiffBeacon/actions) の成功した `.NET CI` のうち、全構成で検証した実行から `DiffBeacon-<RID>` を取得します。署名・公証のない検証用ビルドです。
 
 - Windows：`win-x64` / `win-arm64` を展開し、同梱ファイルを一緒に置いたまま `DiffBeacon.exe` を起動します。
 - macOS：`osx-arm64` 内の `DiffBeacon.app.tar.gz` を展開し、`DiffBeacon.app` を起動します。
@@ -75,11 +77,11 @@ DiffBeacon --package-project project.json comparison.zip --report --patch
 
 `--archive-source-*` は、内側のアーカイブを指定するJSON（[書式](Src/DiffBeacon.Providers/README.md#明示した内包アーカイブの入力)）を `DESCRIPTOR` に渡します。
 
-比較の終了コードは0が一致、1が差分・競合、2がエラーです。レポート生成は差分があっても成功なら0です。
+比較の終了コードは0が一致、1が差分・競合、2がエラーです。レポート生成は差分があっても成功なら0です。Windows の `DiffBeacon.exe` は GUI アプリなので、端末の `$?` に終了コードが返らないことがあります。`Start-Process -Wait -PassThru`（または `cmd /c start /wait`）で終了コードを受け取ってください。出力は親の端末へ表示され、リダイレクト・パイプも使えます。
 
 ## 制限と困ったとき
 
-旧ActiveX / DLLプラグインとインストーラーは未対応です。ブラウザーの画面比較は移植の対象外です。変換した内容は元ファイルへ保存できません。
+旧ActiveX / DLLプラグインは未対応です。ブラウザーの画面比較は移植の対象外です。変換した内容は元ファイルへ保存できません。
 
 - **上限エラー**：既定の上限はテキスト64 MiB、バイナリ各16 MiB、画像各64 MiB・1600万ピクセルです。
 - **保存できない**：読取り専用の指定・属性と書込み権限を確認し、入力パスを変えた場合は再比較してください。

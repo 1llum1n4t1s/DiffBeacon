@@ -75,6 +75,23 @@
           "JpegLibrary": "0.4.32"
         }
       },
+      "Velopack": {
+        "type": "Direct",
+        "requested": "[1.2.161, )",
+        "resolved": "1.2.161",
+        "contentHash": "OpHNacIumnkhaaX3ZlQ/TCR4YPOJvud2/PAOoWb6o+mIrLwIVA275I5wAgt4q/1O2VrJeDwR1qFQyqzG4lUArg=="
+      },
+      "VelopackUpdateDialog.Avalonia": {
+        "type": "Direct",
+        "requested": "[1.0.24, )",
+        "resolved": "1.0.24",
+        "contentHash": "F1XHZoDa58igk4w41v5EQsXckqQJ1tpIO4/WV2Q5aSVgi9pK/ceNbseggzZe/iCZkiUAr9zjc7GzZ+tPsNSPhQ==",
+        "dependencies": {
+          "Avalonia": "12.1.6",
+          "CommunityToolkit.Mvvm": "8.4.2",
+          "Velopack": "1.2.161"
+        }
+      },
       "Avalonia.Angle.Windows.Natives": {
         "type": "Transitive",
         "resolved": "2.1.27548.20260419",
@@ -159,6 +176,11 @@
           "Avalonia.FreeDesktop.AtSpi": "12.1.6",
           "Avalonia.Skia": "12.1.6"
         }
+      },
+      "CommunityToolkit.Mvvm": {
+        "type": "Transitive",
+        "resolved": "8.4.2",
+        "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
       },
       "HarfBuzzSharp": {
         "type": "Transitive",

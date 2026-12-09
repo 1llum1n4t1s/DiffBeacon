@@ -193,13 +193,22 @@ public sealed partial class MainWindow : Window
         {
             if (!_sessions.Any(x => ((ComparisonPane)x.Content!).HasUnsavedChanges)) return;
             e.Cancel = true;
-            if (await Dialogs.ConfirmAsync(this, "未保存の変更", "変更を保存せずに閉じますか？"))
-            {
-                foreach (var session in _sessions) ((ComparisonPane)session.Content!).DiscardChanges();
-                Close();
-            }
+            if (!await ConfirmDiscardChangesAsync()) return;
+            // 破棄済みにしてから閉じ直す（Closing が再び確認しないように）。
+            foreach (var session in _sessions) ((ComparisonPane)session.Content!).DiscardChanges();
+            Close();
         };
     }
+
+    /// <summary>未保存の変更があれば破棄してよいか確かめる。続けてよければ true。</summary>
+    private async Task<bool> ConfirmDiscardChangesAsync()
+    {
+        if (!_sessions.Any(x => ((ComparisonPane)x.Content!).HasUnsavedChanges)) return true;
+        return await Dialogs.ConfirmAsync(this, "未保存の変更", "変更を保存せずに閉じますか？");
+    }
+
+    /// <summary>更新で終了する前に、閉じるときと同じ未保存の確認をする。更新時の終了は Closing を通らないので、破棄の処理は要らない。</summary>
+    internal Task<bool> PrepareForUpdateAsync() => ConfirmDiscardChangesAsync();
 
     private void OnTableApplicationOptionsChanged()
     {

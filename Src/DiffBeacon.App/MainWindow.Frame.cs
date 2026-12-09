@@ -224,9 +224,11 @@ public sealed partial class MainWindow
         menu.Items.Add(MenuPopup("&Window",
             Labeled("&Close", "Ctrl+W", CloseActiveSessionAsync),
             Item("すべて閉じる(_S)", null, CloseAllSessionsAsync)));
-        menu.Items.Add(MenuPopup("&Help",
-            Item("DiffBeacon について(_A)...", null, () => Dialogs.MessageAsync(this, "DiffBeacon について",
-                "DiffBeacon\n\nWinMerge をもとにした .NET / Avalonia 版の比較・マージツールです。\nGNU General Public License v2 で配布しています。"))));
+        var about = Item("DiffBeacon について(_A)...", null, () => Dialogs.MessageAsync(this, "DiffBeacon について",
+            "DiffBeacon\n\nWinMerge をもとにした .NET / Avalonia 版の比較・マージツールです。\nGNU General Public License v2 で配布しています。"));
+        menu.Items.Add(UpdateService.IsSupported
+            ? MenuPopup("&Help", Item("更新を確認(_U)...", null, () => UpdateService.CheckAsync(this)), about)
+            : MenuPopup("&Help", about));
         return menu;
     }
 
