@@ -9,7 +9,7 @@ public static partial class SpecializedViews
 {
     public sealed partial class ImagePanel
     {
-        private readonly ComboBox _overlayMode = new() { Name = "ImageOverlayMode", ItemsSource = new[] { "なし", "XOR", "Alpha", "アニメーション" }, MinWidth = 130 };
+        private readonly ComboBox _overlayMode = new() { Name = "ImageOverlayMode", ItemsSource = new[] { "なし", "XOR（排他的論理和）", "半透明", "アニメーション" }, MinWidth = 130 };
         private readonly ComboBox _alphaScope = new() { Name = "ImageAlphaScope", ItemsSource = new[] { "全比較の既定", "この比較" }, MinWidth = 130 };
         private readonly CheckBox _blink = new() { Name = "ImageBlink", Content = "差分を点滅" };
         private readonly NumericUpDown _animationPeriod = new() { Name = "ImageAnimationPeriod", Minimum = 200, Maximum = 8000, Increment = 100, Value = 1000, Width = 160 };
@@ -54,12 +54,20 @@ public static partial class SpecializedViews
         {
             var settings = CaptureSettingsValues(); settings.RestoreOverlayOpacityPresence(_adoptedOpacityExplicit); return settings;
         }
-        private WrapPanel CreateOverlayControls()
+        /// <summary>「詳細設定」に畳む項目。差分の判定条件と、重ね合わせの調整をまとめる。</summary>
+        private WrapPanel CreateOverlayDetailControls()
         {
             var row = new WrapPanel();
-            foreach (var control in new Control[] { new TextBlock { Text = "重ね合わせ" }, _overlayMode, _alphaScope,
-                new TextBlock { Text = "Alpha" }, _opacity, new TextBlock { Text = "周期(ms)" }, _animationPeriod,
-                _blink, new TextBlock { Text = "点滅周期(ms)" }, _blinkPeriod }) Add(row, control);
+            ToolTip.SetTip(_threshold, "この値以下の色の違いは差分として数えません。0 は完全一致だけを一致とします。");
+            ToolTip.SetTip(_insertionDeletionMode, "行や列が挿入・削除された画像を、ずれを吸収して比較します。");
+            ToolTip.SetTip(_alphaScope, "重ね合わせの透明度を、すべての比較で共通にするか、この比較だけにするかを選びます。");
+            foreach (var control in new Control[] { new TextBlock { Text = "差分色の不透明度", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _highlightAlpha,
+                new TextBlock { Text = "差分の判定のゆるさ", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _threshold,
+                new TextBlock { Text = "挿入・削除", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _insertionDeletionMode,
+                new TextBlock { Text = "透明度の適用範囲", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _alphaScope,
+                new TextBlock { Text = "重ねる画像の透明度", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _opacity,
+                new TextBlock { Text = "切り替え周期(ms)", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _animationPeriod,
+                _blink, new TextBlock { Text = "点滅周期(ms)", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _blinkPeriod, _reportAllFrames }) Add(row, control);
             return row;
         }
         private void InitializeOverlay()

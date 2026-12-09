@@ -38,8 +38,6 @@ public sealed partial class ComparisonPane
     private readonly TextBlock _middleHeaderPath = HeaderPathText("file-header-middle");
     private readonly Border?[] _headerChips = new Border?[3];
     private int _focusedHeader;
-    private static readonly IBrush HeaderActive = new SolidColorBrush(Color.FromRgb(120, 180, 227));
-    private static readonly IBrush HeaderInactive = new SolidColorBrush(Color.FromRgb(196, 210, 224));
     private readonly Grid _diffEditorGrid = new() { Name = "diff-editor-grid" };
     private readonly Border[] _diffEditorHosts = new Border[3];
     private DiffDisplayModel _diffDisplay = DiffDisplayModel.Empty;
@@ -76,13 +74,13 @@ public sealed partial class ComparisonPane
             // 本家 CEditorFilePathBar。地は COLOR_3DFACE、パスは COLOR_ACTIVECAPTION と地の中間色の角丸。
             var chip = new Border
             {
-                Background = index == 0 ? HeaderActive : HeaderInactive,
-                CornerRadius = new CornerRadius(3),
+                CornerRadius = CrystalTheme.HeaderCorner,
                 Margin = new Thickness(4, 3),
                 Padding = new Thickness(6, 1),
                 MinHeight = 18,
                 Child = bar,
             };
+            CrystalTheme.ApplyHeader(chip, index == 0);
             _headerChips[index] = chip;
             var header = new Border { Background = WinMergeColors.FrameFace, Child = chip };
             var pane = new DockPanel();
@@ -475,7 +473,7 @@ public sealed partial class ComparisonPane
     private void UpdateHeaderFocus()
     {
         for (var index = 0; index < _headerChips.Length; index++)
-            if (_headerChips[index] is { } chip) chip.Background = index == _focusedHeader ? HeaderActive : HeaderInactive;
+            if (_headerChips[index] is { } chip) CrystalTheme.ApplyHeader(chip, index == _focusedHeader);
     }
 
     private void OnDiffEditorCaretMoved(DiffEditorSide side)

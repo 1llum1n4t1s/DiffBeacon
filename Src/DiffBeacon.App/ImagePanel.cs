@@ -120,25 +120,27 @@ public static partial class SpecializedViews
             }
             Add(frameControls, FrameButton("ImagePreviousBoth", "同期 ◀", -1, -1)); Add(frameControls, FrameButton("ImageNextBoth", "同期 ▶", -1, 1));
             toolbar.Children.Add(frameControls);
+            // 常時見せるのは、倍率・全体表示・差分の強調・重ね合わせ・領域の移動だけ。閾値や周期などは「詳細設定」、編集操作は「編集と変換」へ畳む。
             var settings = new WrapPanel();
-            foreach (var control in new Control[] { new TextBlock { Text = "倍率" }, _zoom,
-                new TextBlock { Text = "差分色の不透明度" }, _highlightAlpha,
-                new TextBlock { Text = "差分閾値" }, _threshold, new TextBlock { Text = "挿入・削除" }, _insertionDeletionMode, _showDifferences, _reportAllFrames }) Add(settings, control);
-            toolbar.Children.Add(settings);
-            toolbar.Children.Add(CreateOverlayControls());
-            var navigation = new WrapPanel();
+            var fit = new Button { Name = "ImageFitToWindow", Content = "全体表示" };
+            fit.Click += (_, _) => FitToWindow();
+            ToolTip.SetTip(fit, "画像全体がウィンドウに収まる倍率にします。");
+            foreach (var control in new Control[] { new TextBlock { Text = "倍率", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _zoom, fit, _showDifferences,
+                new TextBlock { Text = "重ね合わせ", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, _overlayMode }) Add(settings, control);
             foreach (var (name, label, direction, conflict) in new[] { ("ImagePreviousDifference", "前の領域", -1, false), ("ImageNextDifference", "次の領域", 1, false),
                 ("ImagePreviousConflict", "前の競合", -1, true), ("ImageNextConflict", "次の競合", 1, true) })
             {
                 if (conflict && _counts.Length != 3) continue;
                 var button = new Button { Name = name, Content = label };
                 button.Click += async (_, _) => await NavigateRegionAsync(direction, conflict);
-                Add(navigation, button);
+                Add(settings, button);
             }
-            toolbar.Children.Add(navigation); toolbar.Children.Add(CreateEditControls(labels));
+            toolbar.Children.Add(settings);
+            toolbar.Children.Add(CrystalTheme.Section("詳細設定", CreateOverlayDetailControls()));
+            toolbar.Children.Add(CrystalTheme.Section("編集と変換", CreateEditControls(labels)));
             _toolbarScroll.Content = toolbar;
             DockPanel.SetDock(_toolbarScroll, Dock.Top); Children.Add(_toolbarScroll);
-            _imageFooter.Children.Add(_status); _imageFooter.Children.Add(new TextBlock { Text = "領域は8近傍でまとめます。中央は第三の比較画像です。画素差の表示は左と右を比較します。", TextWrapping = TextWrapping.Wrap });
+            _imageFooter.Children.Add(_status); _imageFooter.Children.Add(new TextBlock { Text = "隣り合う差分の画素（縦・横・斜め）を1つの領域にまとめます。中央は第三の比較画像です。画素差の表示は左と右を比較します。", TextWrapping = TextWrapping.Wrap });
             DockPanel.SetDock(_imageFooter, Dock.Bottom); Children.Add(_imageFooter);
             _imageViews.ItemsSource = new[] { new TabItem { Header = _counts.Length == 3 ? "左・中央・右" : "左右", Content = side },
                 new TabItem { Header = "左右の画素差", Content = Scroll(_difference) } };
@@ -195,7 +197,7 @@ public static partial class SpecializedViews
             var controlHeight = _toolbarScroll.GetVisualDescendants().OfType<Control>()
                 .Where(control => control is Slider or Button or ComboBox or NumericUpDown or CheckBox)
                 .Select(control => control.DesiredSize.Height).DefaultIfEmpty(0).Max();
-            var proportionalHeight = double.IsFinite(availableSize.Height) ? availableSize.Height * .2 : 130;
+            var proportionalHeight = double.IsFinite(availableSize.Height) ? availableSize.Height * .35 : 130;
             // 内容の外側余白は一緒にスクロールするため、viewportの下限へ加えない。
             var maxHeight = Math.Max(Math.Max(32, proportionalHeight), controlHeight);
             if (Math.Abs(_toolbarScroll.MaxHeight - maxHeight) > .01)
@@ -204,6 +206,17 @@ public static partial class SpecializedViews
                 measured = base.MeasureOverride(availableSize);
             }
             return measured;
+        }
+
+        private void FitToWindow()
+        {
+            if (_disposed || _rendered is null || _rendered.Length == 0) return;
+            // 左右（3 つ比較では 3 つ）を並べた幅と、見出しの帯を除いた高さに収まる最大の倍率にする。
+            var width = (_imageViews.Bounds.Width - 24) / _counts.Length;
+            var height = _imageViews.Bounds.Height - 72;
+            if (width <= 0 || height <= 0) return;
+            var scale = Math.Min(width / _rendered[0].Width, height / _rendered[0].Height);
+            _zoom.Value = Math.Clamp(scale, _zoom.Minimum, _zoom.Maximum);
         }
 
         private static void Add(Panel panel, Control control) { control.Margin = new Thickness(0, 0, 8, 0); panel.Children.Add(control); }

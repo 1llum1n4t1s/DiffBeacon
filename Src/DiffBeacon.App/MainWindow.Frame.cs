@@ -299,6 +299,8 @@ public sealed partial class MainWindow
         button.Resources["ButtonBackgroundDisabled"] = Brushes.Transparent;
         button.Resources["ButtonBorderBrushDisabled"] = Brushes.Transparent;
         ToolTip.SetTip(button, tip);
+        // アイコンだけのボタンなので、読み上げ・自動操作にもツールチップと同じ名前を渡す。
+        Avalonia.Automation.AutomationProperties.SetName(button, tip);
         if (action is not null) button.Click += async (_, _) => await action();
         return button;
     }
@@ -459,8 +461,8 @@ public sealed partial class MainWindow
                 void Paint()
                 {
                     var selected = tab.IsSelected;
-                    border.Background = selected ? Brushes.White : Brushes.Transparent;
-                    border.BorderBrush = selected ? new SolidColorBrush(Color.FromRgb(176, 176, 176)) : Brushes.Transparent;
+                    border.Background = selected ? CrystalTheme.TabSelectedFace : Brushes.Transparent;
+                    border.BorderBrush = selected ? CrystalTheme.TabSelectedEdge : Brushes.Transparent;
                     var close = (tab.Header as Panel)?.Children.OfType<Button>().FirstOrDefault();
                     // 本家はポインタが乗っているタブだけ閉じる印を描く。領域は残し、乗っていないときは描かない。
                     if (close is not null)
