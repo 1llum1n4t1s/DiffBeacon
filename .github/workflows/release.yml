@@ -122,6 +122,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet test tests/DiffBeacon.Providers.Tests/DiffBeacon.Providers.Tests.csproj -c Release -- RunConfiguration.TreatNoTestsAsError=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # 復元が packages.lock.json の改行だけを書き換える。配信スクリプトは作業ツリーが clean であることを求めるため、元に戻す。
+          git status --porcelain --untracked-files=all
+          git checkout -- '*packages.lock.json'
 
       - name: Sigilune を導入
         uses: 1llum1n4t1s/Sigilune@v1
