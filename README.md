@@ -6,6 +6,16 @@ WinMerge を基にした、ファイル・フォルダー比較アプリです�
 
 Windows x64 / ARM64、macOS 14.0 以降（Apple Silicon）。macOS Intel は配布・検証の対象外です。
 
+## ダウンロード
+
+最新版のインストーラーです（署名付き。macOS は署名・公証済み）。
+
+| 環境 | ダウンロード |
+| --- | --- |
+| Windows x64 | [DiffBeacon-win-Setup.exe](https://diffbeacon.kagayoi.com/DiffBeacon-win-Setup.exe) |
+| Windows ARM64 | [DiffBeacon-win-arm64-Setup.exe](https://diffbeacon.kagayoi.com/DiffBeacon-win-arm64-Setup.exe) |
+| macOS（Apple Silicon、14.0 以降） | [DiffBeacon-osx-arm64-Setup.pkg](https://diffbeacon.kagayoi.com/DiffBeacon-osx-arm64-Setup.pkg) |
+
 ## 入手と起動
 
 版タグの push で、署名付きの `Setup.exe`（Windows x64 / ARM64）と、署名・公証済みの Mac 向け pkg を配信します。インストールした DiffBeacon は、ヘルプメニューの「更新を確認」から更新できます（起動時の自動確認はしません）。
