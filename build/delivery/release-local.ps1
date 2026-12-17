@@ -120,20 +120,29 @@ Connect-Sigilune -SigiluneExe $Sigilune
 # --skip-signed: vpk が渡す署名済みのファイル（他社製の同梱 DLL など）は有効な署名ならそのまま残す。
 $SignTemplate = "`"$Sigilune`" sign --skip-signed {{file}}"
 
-# vpk の版はアプリが参照する Velopack の PackageReference の版を正本にする（実行時に最新を取らない）。
-$appProject = 'Src/DiffBeacon.App/DiffBeacon.App.csproj'
-$velopackNode = ([xml](Get-Content $appProject -Raw)).SelectSingleNode('/Project/ItemGroup/PackageReference[@Include="Velopack"]/@Version')
-$VpkVersion = if ($velopackNode) { $velopackNode.Value.Trim() } else { $null }
-if (-not $VpkVersion) { throw "$appProject から Velopack の版を取得できませんでした" }
-Write-Host "vpk 版 (Velopack の PackageReference と同じ): $VpkVersion"
+# Velopack (vpk) は常に最新安定版を使う: NuGet から実行時に最新を解決して pin する
+$VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
+    Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
+if (-not $VpkVersion) { throw 'vpk の最新安定版バージョンの取得に失敗しました (NuGet API)' }
+Write-Host "vpk 最新安定版: $VpkVersion"
 
-$VpkToolDir = Assert-ReleasePath (Join-Path $WorkRoot "tools\vpk-$VpkVersion") $WorkRoot
-$VpkCommand = Join-Path $VpkToolDir 'vpk.exe'
-# グローバルツールの更新・削除に影響されない専用配置を使う。
-if (-not (Test-Path -LiteralPath $VpkCommand)) {
-    Invoke-Native 'vpk のインストール' { dotnet tool install --tool-path $VpkToolDir vpk --version $VpkVersion }
+# Velopack ライブラリと vpk CLI の版が食い違うと nupkg・更新形式の互換が崩れる恐れがあるため、一致を照合する。
+$velopackNode = ([xml](Get-Content -LiteralPath (Join-Path $RepoRoot 'Src\DiffBeacon.App\DiffBeacon.App.csproj') -Raw)).SelectSingleNode('//PackageReference[@Include="Velopack"]')
+$velopackLibraryVersion = if ($velopackNode) { $velopackNode.GetAttribute('Version') } else { $null }
+if (-not $velopackLibraryVersion) { throw 'DiffBeacon.App.csproj から Velopack の PackageReference の版を取得できませんでした。' }
+if ($velopackLibraryVersion -ne $VpkVersion) {
+    throw "Velopack ライブラリ ($velopackLibraryVersion) と vpk 最新安定版 ($VpkVersion) の版が一致しません。Velopack ライブラリを最新安定版に更新してから再実行してください。"
 }
-Invoke-Native 'vpk の起動確認' { & $VpkCommand --help | Out-Null }
+
+$installedVpk = dotnet tool list --global |
+    ForEach-Object { if ($_ -match '^vpk\s+(\S+)') { $Matches[1] } } |
+    Select-Object -First 1
+if ($installedVpk -ne $VpkVersion) {
+    Write-Host "vpk $VpkVersion をインストールします..."
+    dotnet tool uninstall --global vpk 2>$null | Out-Null
+    Invoke-Native 'vpk のインストール' { dotnet tool install --global vpk --version $VpkVersion }
+}
+Invoke-Native 'vpk の起動確認' { vpk --help | Out-Null }
 Write-Host "vpk: $VpkVersion"
 
 # Cloudflare トークン (アップロード時のみ必要)
@@ -231,7 +240,7 @@ foreach ($plan in $publishPlans) {
 
     Write-Host "== vpk pack + 署名: $($plan.Runtime) ==" -ForegroundColor Cyan
     Invoke-Native "vpk pack ($($plan.Runtime))" {
-        & $VpkCommand pack `
+        vpk pack `
             --packId $ProductName `
             --packVersion $version `
             --packTitle $ProductName `
