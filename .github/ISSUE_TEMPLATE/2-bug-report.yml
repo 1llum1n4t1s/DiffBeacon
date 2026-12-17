@@ -35,7 +35,7 @@ body:
     attributes:
       label: DiffBeacon の版
       description: ヘルプメニューの「DiffBeacon について」で確認できます。
-      placeholder: "例: 1.0.2"
+      placeholder: "例: 1.0.3"
     validations:
       required: true
 
