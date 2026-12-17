@@ -57,7 +57,7 @@ public sealed partial class ComparisonPane
     {
         var rules = _substitutions.ToList();
         var dialog = new Window { Title = UiText.Phrase("Substitution Filters"), Width = 720, Height = 550, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var panel = new DockPanel { Margin = new Thickness(16) };
+        var panel = new DockPanel();
         var fields = new StackPanel { Spacing = 8 };
         fields.Children.Add(new TextBlock { Text = UiText.Phrase("Changes to the listed pairs below will be ignored or marked as insignificant. Patches are unaffected."), TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         var pattern = new TextBox { PlaceholderText = UiText.Phrase("Fi&nd what:") }; var replacement = new TextBox { PlaceholderText = UiText.Phrase("Re&place with:") };
@@ -87,8 +87,10 @@ public sealed partial class ComparisonPane
         Button(UiText.Phrase("Remove"), () => { if (list.SelectedIndex >= 0) { rules.RemoveAt(list.SelectedIndex); Refresh(); } });
         Button("↑", () => { var index = list.SelectedIndex; if (index > 0) { (rules[index - 1], rules[index]) = (rules[index], rules[index - 1]); Refresh(index - 1); } });
         Button("↓", () => { var index = list.SelectedIndex; if (index >= 0 && index + 1 < rules.Count) { (rules[index + 1], rules[index]) = (rules[index], rules[index + 1]); Refresh(index + 1); } });
-        Button(UiText.Phrase("Cancel"), () => dialog.Close(false)); Button(UiText.Phrase("&Apply"), () => dialog.Close(true));
-        fields.Children.Add(actions); fields.Children.Add(error); DockPanel.SetDock(fields, Dock.Top); panel.Children.Add(fields); panel.Children.Add(list); dialog.Content = panel; Refresh();
+        var cancel = new Button { Content = UiText.Phrase("Cancel") }; cancel.Click += (_, _) => dialog.Close(false);
+        var apply = new Button { Content = UiText.Phrase("&Apply") }; apply.Click += (_, _) => dialog.Close(true);
+        var footer = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, Children = { cancel, apply } };
+        fields.Children.Add(actions); fields.Children.Add(error); DockPanel.SetDock(fields, Dock.Top); panel.Children.Add(fields); panel.Children.Add(list); DialogChrome.Apply(dialog, panel, footer); Refresh();
         if (await dialog.ShowDialog<bool>(_owner)) { _substitutions = rules.ToArray(); _substitutionCount.Text = $"置換 {_substitutions.Count(rule => rule.Enabled)}件"; }
     }
 }

@@ -31,7 +31,7 @@ internal sealed class BinaryClipboardDialog : Window
     private BinaryClipboardDialog(BinaryClipboardCommand command, int length, int start, int count, bool insert, IReadOnlyList<BinaryClipboardValue>? formats)
     {
         Title = Label(command); Width = 570; MaxHeight = 680; SizeToContent = SizeToContent.Height; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var content = new StackPanel { Margin = new Thickness(20), Spacing = 8 }; var paste = command is BinaryClipboardCommand.Paste or BinaryClipboardCommand.FastPaste;
+        var content = new StackPanel { Spacing = 8 }; var paste = command is BinaryClipboardCommand.Paste or BinaryClipboardCommand.FastPaste;
         Start.Text = start.ToString(CultureInfo.InvariantCulture); End.Text = (start + Math.Max(1, count) - 1).ToString(CultureInfo.InvariantCulture); Count.Text = Math.Max(1, count).ToString(CultureInfo.InvariantCulture);
         if (!paste)
         {
@@ -63,8 +63,8 @@ internal sealed class BinaryClipboardDialog : Window
             Insert.IsChecked = insert || count != 0; Insert.IsEnabled = count == 0; content.Children.Add(Insert);
         }
         content.Children.Add(Status);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 }; buttons.Children.Add(Cancel); buttons.Children.Add(Accept); content.Children.Add(buttons);
-        Content = new ScrollViewer { Content = content }; Cancel.Click += (_, _) => Close();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 }; buttons.Children.Add(Cancel); buttons.Children.Add(Accept);
+        DialogChrome.Apply(this, new ScrollViewer { Content = content }, buttons); Cancel.Click += (_, _) => Close();
         Accept.Click += (_, _) =>
         {
             try

@@ -8,7 +8,7 @@
 
 ## 必須の検証
 
-.NET 11 SDK 11.0.100（`global.json`）、PowerShell 7、Avalonia 12.1.6 を使う。テストは xUnit v3 の `tests/DiffBeacon.Core.Tests`・`tests/DiffBeacon.Providers.Tests` と、発行物を別プロセスで動かす `tests/DiffBeacon.LaunchTests`。Python や MSVC／clang は不要。実行は `build/Dev.ps1` 経由の `dotnet test` で、コマンドは [work-root-commands](Docs/agents/work-root-commands.md)。
+.NET 11 SDK 11.0.100（`global.json`）、PowerShell 7、Avalonia 12.2.1 を使う。テストは xUnit v3 の `tests/DiffBeacon.Core.Tests`・`tests/DiffBeacon.Providers.Tests` と、発行物を別プロセスで動かす `tests/DiffBeacon.LaunchTests`。Python や MSVC／clang は不要。実行は `build/Dev.ps1` 経由の `dotnet test` で、コマンドは [work-root-commands](Docs/agents/work-root-commands.md)。
 
 - **ローカル（変更ごと）**: Release build（警告0）と、変更した経路に対応する Core／Providers のテスト（`dotnet test <プロジェクト> --filter "FullyQualifiedName~<クラス名>"` で絞る）。対応するテストが無い経路は、近いテストクラスへ追加してから実行する。発行物の起動に影響する変更は LaunchTests も実行する。
 - **全体（CI）**: Core／Providers のテスト、Native AOT 発行、発行物への LaunchTests を `.github/workflows/main.yml` の3構成（win-x64・win-arm64・osx-arm64）で実行して結果を確認する。ローカルの全体実行は、共通基盤を変えた場合と本人が求めた場合に限る。

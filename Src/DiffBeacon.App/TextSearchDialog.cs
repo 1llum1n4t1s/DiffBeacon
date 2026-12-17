@@ -44,11 +44,11 @@ internal sealed class TextSearchDialog : Window
     internal CheckBox NoClose { get; } = new() { Content = UiText.Menu("&Don't close this dialog"), Name = "TextSearchNoClose" };
     internal RadioButton ScopeSelection { get; } = new() { Content = UiText.Menu("&Selection"), GroupName = "TextSearchScope", Name = "TextSearchScopeSelection" };
     internal RadioButton ScopeWholeFile { get; } = new() { Content = UiText.Menu("Wh&ole file"), GroupName = "TextSearchScope", Name = "TextSearchScopeWholeFile" };
-    internal Button FindNextButton { get; } = new() { Content = UiText.Menu("&Find Next"), Name = "TextSearchFindNext", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button FindNextButton { get; } = new() { Content = UiText.Menu("&Find Next"), Name = "TextSearchFindNext", IsDefault = true };
     internal Button FindPreviousButton { get; }
-    internal Button ReplaceButton { get; } = new() { Content = UiText.Menu("&Replace"), Name = "TextSearchReplace", HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button ReplaceAllButton { get; } = new() { Content = UiText.Menu("Replace &All"), Name = "TextSearchReplaceAll", HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "TextSearchCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button ReplaceButton { get; } = new() { Content = UiText.Menu("&Replace"), Name = "TextSearchReplace" };
+    internal Button ReplaceAllButton { get; } = new() { Content = UiText.Menu("Replace &All"), Name = "TextSearchReplaceAll" };
+    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "TextSearchCancel", IsCancel = true };
 
     internal TextSearchDialog(bool replace, TextSearchSettings initial, string? seed, IReadOnlyList<string> findHistory, IReadOnlyList<string> replaceHistory,
         string replacement, bool selectionAvailable, bool selectionScope, Func<TextSearchRequest, bool> execute)
@@ -62,7 +62,7 @@ internal sealed class TextSearchDialog : Window
             // 本家は二つのダイアログで文言が違う（検索は IDC_FINDDLG_DONTWRAP、置換は IDC_EDIT_SCOPE_DONT_WRAP）。
             Content = replace ? UiText.Menu("&Don't wrap at end of file") : UiText.Menu("D&on't wrap end of file"), Name = "TextSearchNoWrap",
         };
-        FindPreviousButton = new Button { Content = replace ? UiText.Menu("Find Pre&v") : UiText.Menu("Find &Prev"), Name = "TextSearchFindPrevious", HorizontalAlignment = HorizontalAlignment.Stretch };
+        FindPreviousButton = new Button { Content = replace ? UiText.Menu("Find Pre&v") : UiText.Menu("Find &Prev"), Name = "TextSearchFindPrevious" };
         FindText.ItemsSource = findHistory.ToArray(); ReplaceText.ItemsSource = replaceHistory.ToArray();
         FindText.Text = seed ?? initial.Pattern; ReplaceText.Text = replacement;
         MatchCase.IsChecked = initial.MatchCase; WholeWord.IsChecked = initial.WholeWord && !initial.Regex; Regex.IsChecked = initial.Regex;
@@ -87,13 +87,11 @@ internal sealed class TextSearchDialog : Window
             Grid.SetColumn(frame, 1); options.Children.Add(frame);
         }
         var left = new StackPanel(); left.Children.Add(fields); left.Children.Add(options);
-        var buttons = new StackPanel { Spacing = 6, Width = 130, Margin = new Thickness(12, 0, 0, 0) };
+        var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, ItemSpacing = 8, LineSpacing = 8 };
         buttons.Children.Add(FindNextButton); buttons.Children.Add(FindPreviousButton);
         if (replace) { buttons.Children.Add(ReplaceButton); buttons.Children.Add(ReplaceAllButton); }
         buttons.Children.Add(CancelButton);
-        var root = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(buttons, Dock.Right); root.Children.Add(buttons); root.Children.Add(left);
-        Content = root;
+        DialogChrome.Apply(this, left, buttons);
 
         FindText.PropertyChanged += (_, args) => { if (args.Property == ComboBox.TextProperty) UpdateControls(); };
         Regex.IsCheckedChanged += (_, _) => UpdateControls();

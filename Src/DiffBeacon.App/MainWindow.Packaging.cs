@@ -38,7 +38,7 @@ public sealed partial class MainWindow
     public Window CreatePackagingDialog()
     {
         var panes = SessionPanes.ToArray();
-        var content = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
+        var content = new StackPanel { Spacing = 12 };
         content.Children.Add(new TextBlock { Text = "包装する比較を選択してください。未保存の編集は先に保存してください。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         var choices = new StackPanel { Spacing = 6 };
         for (var i = 0; i < panes.Length; i++)
@@ -54,8 +54,9 @@ public sealed partial class MainWindow
         var save = new Button { Content = "包装して保存", Name = "package-save" }; var cancel = new Button { Content = UiText.Phrase("Close") };
         var temporary = new Button { Content = "一時ZIPを作成してクリップボードへコピー", Name = "package-temp-clipboard" };
         ToolTip.SetTip(temporary, "作成した一時ZIPは、このウィンドウを閉じると削除します。");
-        actions.Children.Add(temporary); actions.Children.Add(save); actions.Children.Add(cancel); content.Children.Add(actions);
-        var dialog = new Window { Title = UiText.Phrase("Archive Generator"), Width = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = content };
+        actions.Children.Add(temporary); actions.Children.Add(save); actions.Children.Add(cancel);
+        var dialog = new Window { Title = UiText.Phrase("Archive Generator"), Width = 650, SizeToContent = SizeToContent.Height, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        DialogChrome.Apply(dialog, content, actions);
         save.Click += async (_, _) =>
         {
             if (_packaging) return;

@@ -20,17 +20,17 @@
   <ItemGroup>
     <ProjectReference Include="../DiffBeacon.Core/DiffBeacon.Core.csproj" />
     <ProjectReference Include="../DiffBeacon.Providers/DiffBeacon.Providers.csproj" />
-    <PackageReference Include="Avalonia" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <!-- 本家WinMergeのような直接編集の本文に使う（MIT、ライセンスは AvaloniaEdit.LICENSE.txt を同梱）。 -->
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- テーマ（コンパイル済みXAML）を型名で読み込むため、発行時の削減で型が消えないよう丸ごと保持する（BeaconApplication.AvaloniaEditTheme）。 -->
     <TrimmerRootAssembly Include="AvaloniaEdit" />
-    <!-- 更新の確認（メニューから手動）。Velopack は発行時の削減で消えないよう丸ごと保持する。VelopackUpdateDialog.Avalonia 1.0.25 は Avalonia 12.2.1 を要求するので 1.0.24 に留める。 -->
+    <!-- 更新の確認（メニューから手動）。Velopack は発行時の削減で消えないよう丸ごと保持する。VelopackUpdateDialog.Avalonia 1.0.28 は Avalonia 12.2.1 以上を要求する。 -->
     <PackageReference Include="Velopack" Version="1.2.161" />
-    <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.24" />
+    <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.28" />
     <TrimmerRootAssembly Include="Velopack" />
     <PackageReference Include="TiffLibrary" Version="0.6.65" />
     <None Include="TiffLibrary.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

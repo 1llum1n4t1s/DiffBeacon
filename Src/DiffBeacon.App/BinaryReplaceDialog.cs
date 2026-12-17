@@ -59,10 +59,9 @@ internal sealed class BinaryReplaceDialog : Window
         var replaceButtons = new WrapPanel { Orientation = Orientation.Horizontal };
         Add(replaceButtons, ReplaceSelection, BinaryReplaceAction.Selection); Add(replaceButtons, ReplaceFollowing, BinaryReplaceAction.Following); Add(replaceButtons, ReplacePrevious, BinaryReplaceAction.Previous);
         body.Children.Add(replaceButtons);
-        var footer = new StackPanel { Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        var footer = new StackPanel { Spacing = 8 };
         footer.Children.Add(Status); Cancel.HorizontalAlignment = HorizontalAlignment.Right; footer.Children.Add(Cancel);
-        var root = new DockPanel { Margin = new Thickness(16) };
-        DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer); root.Children.Add(new ScrollViewer { Content = body }); Content = root;
+        DialogChrome.Apply(this, new ScrollViewer { Content = body }, footer);
         FindText.TextChanged += (_, _) => RefreshState(); SavedPattern.IsCheckedChanged += (_, _) => RefreshState();
         Cancel.Click += (_, _) => Close(); Closed += (_, _) => { _closed = true; _lifetime.Cancel(); };
         RefreshState();

@@ -35,13 +35,12 @@ public sealed partial class ComparisonPane
         var text = new TextBlock { Name = "folder-statistics", Text = string.Join("\n", lines), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         var dialog = new Window
         {
-            Name = "folder-statistics-dialog", Title = UiText.Menu("Compare Statistics"), Width = 420, Height = 280,
+            Name = "folder-statistics-dialog", Title = UiText.Menu("Compare Statistics"), Width = 420, Height = 400,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, CanResize = false,
         };
         var ok = new Button { Name = "folder-statistics-ok", Content = UiText.Menu("&Ok"), IsDefault = true, MinWidth = 80, HorizontalAlignment = HorizontalAlignment.Right };
         ok.Click += (_, _) => dialog.Close();
-        var body = new StackPanel { Margin = new Avalonia.Thickness(12), Spacing = 12, Children = { text, ok } };
-        dialog.Content = body;
+        DialogChrome.Apply(dialog, text, new StackPanel { Children = { ok } }, largeText: true);
         var closing = dialog.ShowDialog(owner);
         FolderStatisticsShown?.Invoke(dialog);
         await closing;

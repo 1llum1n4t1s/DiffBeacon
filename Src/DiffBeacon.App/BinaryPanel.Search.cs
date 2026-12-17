@@ -50,8 +50,8 @@ public static partial class SpecializedViews
                 {
                     if (TopLevel.GetTopLevel(button) is Window owner)
                     {
-                        var dialog = new Window { Title = "操作エラー", Width = 500, Height = 180,
-                            Content = new TextBlock { Text = error.Message, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(20) } };
+                        var dialog = new Window { Title = "操作エラー", Width = 500, Height = 222 };
+                        DialogChrome.Apply(dialog, new TextBlock { Text = error.Message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, largeText: true);
                         await dialog.ShowDialog(owner);
                     }
                 }

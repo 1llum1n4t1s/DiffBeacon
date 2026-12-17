@@ -31,13 +31,13 @@ internal sealed class BinarySearchDialog : Window
         if (initial.FromSelection && initial.Text.Length == 0) Status.Text = "前回の検索bytesは入力欄の上限を超えています。新しい検索を入力できます。取消後の次／前の検索は前回のbytesを保持します。";
         Title = "バイナリ検索"; Width = 590; MaxHeight = 620; SizeToContent = SizeToContent.Height; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Text.Text = initial.Text; MatchCase.IsChecked = initial.MatchCase; Utf16.IsChecked = initial.Utf16; BigEndian.IsChecked = initial.BigEndian; Direction.SelectedIndex = initial.Backwards ? 1 : 0;
-        var content = new StackPanel { Margin = new Thickness(16), Spacing = 8 };
+        var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock { Text = "検索する文字列／バイトコード（最大32 Ki文字、例: A<bh:00>）" }); content.Children.Add(Text);
         content.Children.Add(new TextBlock { Text = oem ? "この側の文字集合: OEM（Windowsの既定 / macOSは437）" : "この側の文字集合: ANSI（Windowsの既定 / macOSは1252）" });
         content.Children.Add(MatchCase); content.Children.Add(Utf16); content.Children.Add(BigEndian); content.Children.Add(Direction);
         content.Children.Add(new TextBlock { Text = "現在のカーソル開始位置を除いて検索します。末尾／先頭で折り返しません。", TextWrapping = Avalonia.Media.TextWrapping.Wrap }); content.Children.Add(Status);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 }; buttons.Children.Add(Cancel); buttons.Children.Add(Accept); content.Children.Add(buttons);
-        Content = new ScrollViewer { Content = content };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 }; buttons.Children.Add(Cancel); buttons.Children.Add(Accept);
+        DialogChrome.Apply(this, new ScrollViewer { Content = content }, buttons);
         Utf16.IsCheckedChanged += (_, _) => BigEndian.IsEnabled = !_busy && Utf16.IsChecked != true;
         BigEndian.IsEnabled = !initial.Utf16;
         Cancel.Click += (_, _) => Close();

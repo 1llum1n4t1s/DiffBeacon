@@ -28,11 +28,11 @@ internal sealed class ArchiveSourceRetryDialog : Window
         RequestedProject = WorkspaceStore.CloneProject(project);
         Title = "内包項目を開けませんでした"; Width = 650; Height = 600;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var root = new DockPanel { Margin = new Thickness(16) };
+        var root = new DockPanel();
         var status = new TextBlock { Text = "読込みを検証できませんでした。原本・格納名・形式・パスワードを確認して再試行してください。パスワードはプロジェクトに保存されません。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         DockPanel.SetDock(status, Dock.Top); root.Children.Add(status);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(Cancel); buttons.Children.Add(Retry); DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        buttons.Children.Add(Cancel); buttons.Children.Add(Retry);
         var fields = new StackPanel { Spacing = 6 }; _passwords = new TextBox[3][];
         _nameCodePages = new ComboBox[3][]; _payloadKinds = new ComboBox[3][]; _compressionPayloadKinds = new ComboBox[3][];
         foreach (var side in Enumerable.Range(0, 3))
@@ -67,7 +67,7 @@ internal sealed class ArchiveSourceRetryDialog : Window
                 }
             }
         }
-        root.Children.Add(new ScrollViewer { Content = fields }); Content = root;
+        root.Children.Add(new ScrollViewer { Content = fields }); DialogChrome.Apply(this, root, buttons);
         Cancel.Click += (_, _) => Close();
         Retry.Click += (_, _) =>
         {

@@ -56,7 +56,7 @@ internal sealed class FolderColumnsDialog : Window
             Margin = new Thickness(0, 24, 0, 0), BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1),
             MinHeight = 80, Child = _description,
         });
-        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 12, 12, 0) };
+        var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var listHost = new Border
         {
             BorderBrush = WinMergeColors.FrameBorder, BorderThickness = new Thickness(1), Background = WinMergeColors.Surface, Margin = new Thickness(0, 0, 12, 0),
@@ -64,16 +64,14 @@ internal sealed class FolderColumnsDialog : Window
         };
         body.Children.Add(listHost); Grid.SetColumn(buttons, 1); body.Children.Add(buttons);
 
-        var footer = new DockPanel { Margin = new Thickness(12), LastChildFill = false };
+        var footer = new DockPanel { LastChildFill = false, HorizontalSpacing = 8 };
         DockPanel.SetDock(_defaultsButton, Dock.Left); footer.Children.Add(_defaultsButton);
         DockPanel.SetDock(_additional, Dock.Left); footer.Children.Add(_additional);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         right.Children.Add(_ok); right.Children.Add(_cancel);
         DockPanel.SetDock(right, Dock.Right); footer.Children.Add(right);
 
-        var root = new DockPanel();
-        DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer); root.Children.Add(body);
-        Content = root;
+        DialogChrome.Apply(this, body, footer);
 
         _up.Click += (_, _) => MoveSelected(up: true);
         _down.Click += (_, _) => MoveSelected(up: false);

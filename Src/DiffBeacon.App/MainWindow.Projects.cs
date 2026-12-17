@@ -433,7 +433,7 @@ public sealed partial class ComparisonPane
     {
         var project = CaptureProject();
         var dialog = new Window { Title = "比較の設定", Width = 540, Height = 590, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
+        var panel = new StackPanel { Spacing = 8 };
         TextBox Field(string title, string? value) { panel.Children.Add(new TextBlock { Text = title }); var box = new TextBox { Text = value }; panel.Children.Add(box); return box; }
         var left = Field("左の説明", project.LeftDescription); var middle = Field(project.Mode == "Binary" || ProjectInputs.IsIndependentText(project) ? "中央の説明" : "祖先の説明", project.BaseDescription); var right = Field("右の説明", project.RightDescription);
         var leftRo = new CheckBox { Content = "左を読取り専用にする", IsChecked = project.LeftReadOnly };
@@ -452,7 +452,7 @@ public sealed partial class ComparisonPane
         var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap }; panel.Children.Add(error);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = new Button { Content = UiText.Phrase("Cancel") }; cancel.Click += (_, _) => dialog.Close(); buttons.Children.Add(cancel);
-        var save = new Button { Content = UiText.Phrase("&Apply") }; buttons.Children.Add(save); panel.Children.Add(buttons);
+        var save = new Button { Content = UiText.Phrase("&Apply") }; buttons.Children.Add(save);
         save.Click += (_, _) =>
         {
             try
@@ -481,6 +481,6 @@ public sealed partial class ComparisonPane
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException) { error.Text = ex.Message; }
         };
-        dialog.Content = new ScrollViewer { Content = panel }; await dialog.ShowDialog(_owner);
+        DialogChrome.Apply(dialog, new ScrollViewer { Content = panel }, buttons); await dialog.ShowDialog(_owner);
     }
 }

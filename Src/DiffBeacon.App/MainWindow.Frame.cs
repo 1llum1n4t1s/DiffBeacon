@@ -853,15 +853,13 @@ public sealed partial class MainWindow
         string? chosen = null;
         var ok = new Button { Content = UiText.Phrase("OK"), IsDefault = true, MinWidth = 80 };
         var cancel = new Button { Content = UiText.Phrase("Cancel"), IsCancel = true, MinWidth = 80 };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Margin = new Thickness(0, 8, 0, 0) };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         buttons.Children.Add(ok); buttons.Children.Add(cancel);
-        var panel = new DockPanel { Margin = new Thickness(12) };
-        DockPanel.SetDock(buttons, Dock.Bottom); panel.Children.Add(buttons);
-        panel.Children.Add(new StackPanel { Spacing = 8, Children = { box, list } });
         var dialog = new Window
         {
-            Title = UiText.Phrase("Select &Font..."), Width = 420, Height = 480, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel,
+            Title = UiText.Phrase("Select &Font..."), Width = 420, Height = 480, WindowStartupLocation = WindowStartupLocation.CenterOwner,
         };
+        DialogChrome.Apply(dialog, new StackPanel { Spacing = 8, Children = { box, list } }, buttons);
         ok.Click += (_, _) => { chosen = box.Text; dialog.Close(); };
         cancel.Click += (_, _) => dialog.Close();
         await dialog.ShowDialog(this);

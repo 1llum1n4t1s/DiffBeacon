@@ -129,7 +129,7 @@ public sealed partial class ComparisonPane
         };
         var dialog = new Window
         {
-            Name = "marker-dialog", Title = UiText.Menu("Markers"), Width = 560, Height = 460,
+            Name = "marker-dialog", Title = UiText.Menu("Markers"), Width = 560, Height = 554,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, CanResize = false,
         };
         var ok = new Button { Name = "marker-ok", Content = UiText.Menu("&Ok"), IsDefault = true, MinWidth = 80 };
@@ -145,7 +145,6 @@ public sealed partial class ComparisonPane
         };
         var side = new StackPanel { Spacing = 8, Children = { add, delete } };
         DockPanel.SetDock(side, Dock.Right);
-        DockPanel.SetDock(buttons, Dock.Bottom);
         DockPanel.SetDock(markersEnabled, Dock.Top);
         var fields = new StackPanel
         {
@@ -157,10 +156,10 @@ public sealed partial class ComparisonPane
                 whole, matchCase, regex, message,
             },
         };
-        var body = new DockPanel { Margin = new Avalonia.Thickness(12) };
-        body.Children.Add(markersEnabled); body.Children.Add(buttons); body.Children.Add(side); body.Children.Add(list);
+        var body = new DockPanel();
+        body.Children.Add(markersEnabled); body.Children.Add(side); body.Children.Add(list);
         DockPanel.SetDock(fields, Dock.Bottom); body.Children.Add(fields);
-        dialog.Content = body;
+        DialogChrome.Apply(dialog, body, buttons);
         ReloadList();
         var closing = dialog.ShowDialog<bool>(owner);
         MarkerDialogShown?.Invoke(dialog);

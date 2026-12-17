@@ -80,7 +80,7 @@ internal sealed class IndependentTextInputDialog : Window
         _sides = Enumerable.Range(0, 3).Select(side => new IndependentTextArchiveBrowser(side, initial, Changed, _lifetime.Token)).ToArray();
         Pair.SelectedIndex = initial?.TextComparisonPair switch { "MiddleRight" => 1, "LeftRight" => 2, _ => 0 };
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(12) };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*") };
         var summaries = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 8) };
         var names = new[] { "左", "中央", "右" };
         for (var side = 0; side < 3; side++)
@@ -92,12 +92,12 @@ internal sealed class IndependentTextInputDialog : Window
         layout.Children.Add(summaries);
         SideTabs.ItemsSource = Enumerable.Range(0, 3).Select(side => new TabItem { Header = names[side], Content = _sides[side] }).ToArray();
         SideTabs.SelectedIndex = 0; Grid.SetRow(SideTabs, 1); layout.Children.Add(SideTabs);
-        var footer = new StackPanel { Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
+        var footer = new StackPanel { Spacing = 6 };
         footer.Children.Add(_status);
         var commands = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         commands.Children.Add(new TextBlock { Text = "比較する側", VerticalAlignment = VerticalAlignment.Center });
         commands.Children.Add(Pair); commands.Children.Add(Compare); commands.Children.Add(Abort); commands.Children.Add(Cancel);
-        footer.Children.Add(commands); Grid.SetRow(footer, 2); layout.Children.Add(footer); Content = layout;
+        footer.Children.Add(commands); DialogChrome.Apply(this, layout, footer);
 
         Pair.SelectionChanged += (_, _) =>
         {

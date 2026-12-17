@@ -1193,7 +1193,7 @@ internal sealed class ArchiveRetryDialog : Window
         Title = "アーカイブを開けませんでした"; Width = 480; Height = 520;
         CanResize = true; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         LeftPassword.Text = leftPassword; RightPassword.Text = rightPassword;
-        var panel = new StackPanel { Margin = new Thickness(16) };
+        var panel = new StackPanel();
         var status = new TextBlock { Text = "読込みを検証できませんでした。パスワード、破損、形式を確認して再試行してください。", TextWrapping = TextWrapping.Wrap };
         panel.Children.Add(status); panel.Children.Add(LeftPassword); panel.Children.Add(RightPassword);
         LeftNameCodePage.SelectedItem = leftNameCodePage; RightNameCodePage.SelectedItem = rightNameCodePage;
@@ -1209,10 +1209,9 @@ internal sealed class ArchiveRetryDialog : Window
             panel.Children.Add(new TextBlock { Text = "左 gzip格納名の文字コード" }); panel.Children.Add(LeftNameCodePage);
             panel.Children.Add(new TextBlock { Text = "右 gzip格納名の文字コード" }); panel.Children.Add(RightNameCodePage);
         }
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         buttons.Children.Add(Cancel); buttons.Children.Add(Retry);
-        var root = new DockPanel(); DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
-        root.Children.Add(new ScrollViewer { Content = panel }); Content = root;
+        DialogChrome.Apply(this, new ScrollViewer { Content = panel }, buttons);
         Cancel.Click += (_, _) => Close();
         Retry.Click += (_, _) =>
         {
@@ -1235,12 +1234,11 @@ internal static class Dialogs
     private static Task<bool> ShowAsync(Window owner, string title, string message, bool confirm)
     {
         var dialog = new Window { Title = UiText.Say(title), Width = 470, SizeToContent = SizeToContent.Height, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var panel = new StackPanel { Margin = new Thickness(24), Spacing = 20 };
-        panel.Children.Add(new TextBlock { Text = UiText.Say(message), TextWrapping = TextWrapping.Wrap });
+        var text = new TextBlock { Text = UiText.Say(message), TextWrapping = TextWrapping.Wrap };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         if (confirm) { var cancel = new Button { Content = UiText.Phrase("Cancel") }; cancel.Click += (_, _) => dialog.Close(false); buttons.Children.Add(cancel); }
         var ok = new Button { Content = confirm ? UiText.Say("続行") : UiText.Phrase("&Close") }; ok.Click += (_, _) => dialog.Close(true); buttons.Children.Add(ok);
-        panel.Children.Add(buttons); dialog.Content = panel;
+        DialogChrome.Apply(dialog, text, buttons, DialogChrome.ConfirmButtonMinWidth, largeText: true);
         var result = dialog.ShowDialog<bool>(owner);
         if (confirm) ConfirmationShown?.Invoke(dialog);
         return result;

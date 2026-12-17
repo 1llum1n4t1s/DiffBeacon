@@ -76,11 +76,11 @@ internal sealed class GZipWriteOptionsDialog : Window
     {
         Title = "gzipの格納名"; Width = 420; SizeToContent = SizeToContent.Height;
         CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "出力ファイルに保存する格納名の文字コード" });
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock { Text = "出力ファイルに保存する格納名の文字コード", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         panel.Children.Add(NameCodePage);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        buttons.Children.Add(Cancel); buttons.Children.Add(Accept); panel.Children.Add(buttons); Content = panel;
+        buttons.Children.Add(Cancel); buttons.Children.Add(Accept); DialogChrome.Apply(this, panel, buttons);
         Cancel.Click += (_, _) => Close();
         Accept.Click += (_, _) => Close(new ManagedArchiveWriteOptions(ArchiveNameSettings.Selected(NameCodePage)));
     }

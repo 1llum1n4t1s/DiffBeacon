@@ -22,12 +22,12 @@ internal sealed class BinaryRangeDialog : Window
     private BinaryRangeDialog(BinaryRangeKind kind, int length)
     {
         Title = Label(kind); Width = 500; SizeToContent = SizeToContent.Height; CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var content = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
+        var content = new StackPanel { Spacing = 8 };
         content.Children.Add(new TextBlock { Text = $"開始位置（10進、0〜{length}）" }); content.Children.Add(Offset);
         content.Children.Add(new TextBlock { Text = kind == BinaryRangeKind.Delete ? "削除バイト数（10進）" : "16進値（2桁で1バイト、空白可）" });
         content.Children.Add(kind == BinaryRangeKind.Delete ? Count : Hex); content.Children.Add(Status);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
-        buttons.Children.Add(Cancel); buttons.Children.Add(Accept); content.Children.Add(buttons); Content = content;
+        buttons.Children.Add(Cancel); buttons.Children.Add(Accept); DialogChrome.Apply(this, content, buttons);
         Cancel.Click += (_, _) => Close();
         Accept.Click += (_, _) =>
         {

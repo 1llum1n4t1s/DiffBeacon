@@ -27,7 +27,7 @@ internal sealed class FolderAdditionalPropertiesDialog : Window
     internal FolderAdditionalPropertiesDialog(IReadOnlyList<FolderColumn> selected)
     {
         Title = UiText.Phrase("Additional Properties");
-        Width = 560; Height = 360; CanResize = false;
+        Width = 560; Height = 430; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         foreach (var column in selected.Where(column => FolderColumnCatalog.PropertyColumns.Contains(column) && !_chosen.Contains(column)))
             _chosen.Add(column);
@@ -42,7 +42,7 @@ internal sealed class FolderAdditionalPropertiesDialog : Window
             Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0),
             Children = { _add, _remove, _removeAll },
         };
-        var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*"), Margin = new Thickness(12) };
+        var lists = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,*") };
         lists.Children.Add(ListFrame(_available, "バージョン情報"));
         Grid.SetColumn(buttons, 1); lists.Children.Add(buttons);
         var selectedHost = ListFrame(_selected, "表示するプロパティ");
@@ -51,12 +51,10 @@ internal sealed class FolderAdditionalPropertiesDialog : Window
         var footer = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8, Margin = new Thickness(12),
+            Spacing = 8,
             Children = { _ok, _cancel },
         };
-        var root = new DockPanel();
-        DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer); root.Children.Add(lists);
-        Content = root;
+        DialogChrome.Apply(this, lists, footer);
 
         _add.Click += (_, _) => AddSelected();
         _remove.Click += (_, _) => RemoveSelected();

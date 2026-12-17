@@ -18,7 +18,7 @@ $runRoot = Join-Path $workRoot ('verify-' + [guid]::NewGuid().ToString('N'))
 
 `-Tool pwsh -ToolArguments @('-NoProfile', '-File', '<bootstrap script>', ...)` は同じTEMP/TMPを継承する。bin/obj/AOT中間物は `<run>/build`、発行は `<run>/publish`、TEMP/TMP/TMPDIRは `<run>/temp`。 同じrunの中間物はbuild→publishや再発行で再利用する。既存RID発行先の停止・削除計画とは区別し、中間物の存在だけでは停止しない。境界外・発行先との重複・リンク祖先は引き続き拒否する。製品の通常保存先は制限しない。SDKホスト自身の共有cacheと既存NuGet package cacheは、このガードが動く前の処理とは区別する。MSBuildのbinary/file loggerも初期targetより先に開くため、loggerを使う起動は必ずwrapperを通す。wrapperは既定file loggerと正本外のlogger pathを起動前に拒否する。 明示response file（`@...`）と重複LogFile指定は展開せず起動前に拒否する。build／restore／publish／pack／msbuildには`-noAutoResponse`を付ける。runではこのswitchがアプリ引数になるため付けず、project・作業directoryの祖先とSDK内のMSBuild.rsp／Directory.Build.rspが存在したら停止する。runのカスタムSDK探索pathsも検査対象を確定できないため停止する。必要な引数は直接指定する。
 
-必要環境は.NET SDK 11.0.100（runtime 11.0.0、TFM `net11.0`）とPowerShell 7。UIはAvalonia 12.1.6。CIの発行は `dotnet run --project build/DiffBeacon.BuildTool/DiffBeacon.BuildTool.csproj -c Release -- publish` を使う。テストにPythonやC compilerは要らない。固定fixtureの再採取・再生成にだけ、各fixtureの説明にあるPythonやcompilerを使い、アプリの実行・発行依存にはしない。正規のソースディレクトリ名は`Src`であり、macOSでもこの大文字小文字を維持する。通常ビルドは旧C++プロジェクトやsubmoduleに依存しない。
+必要環境は.NET SDK 11.0.100（runtime 11.0.0、TFM `net11.0`）とPowerShell 7。UIはAvalonia 12.2.1。CIの発行は `dotnet run --project build/DiffBeacon.BuildTool/DiffBeacon.BuildTool.csproj -c Release -- publish` を使う。テストにPythonやC compilerは要らない。固定fixtureの再採取・再生成にだけ、各fixtureの説明にあるPythonやcompilerを使い、アプリの実行・発行依存にはしない。正規のソースディレクトリ名は`Src`であり、macOSでもこの大文字小文字を維持する。通常ビルドは旧C++プロジェクトやsubmoduleに依存しない。
 
 ## 固定fixtureのGit属性
 

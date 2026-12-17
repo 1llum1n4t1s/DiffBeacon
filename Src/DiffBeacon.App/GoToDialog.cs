@@ -27,8 +27,8 @@ internal sealed class GoToDialog : Window
     internal RadioButton Right { get; } = new() { Content = UiText.Menu("&Right"), GroupName = "GoToFile", Name = "GoToRight" };
     internal RadioButton Line { get; } = new() { Content = UiText.Menu("Li&ne"), GroupName = "GoToWhat", Name = "GoToLine" };
     internal RadioButton Difference { get; } = new() { Content = UiText.Menu("&Difference"), GroupName = "GoToWhat", Name = "GoToDifference" };
-    internal Button GoButton { get; } = new() { Content = UiText.Menu("&Go to"), Name = "GoToOk", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Stretch };
-    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "GoToCancel", IsCancel = true, HorizontalAlignment = HorizontalAlignment.Stretch };
+    internal Button GoButton { get; } = new() { Content = UiText.Menu("&Go to"), Name = "GoToOk", IsDefault = true };
+    internal Button CancelButton { get; } = new() { Content = UiText.Phrase("Cancel"), Name = "GoToCancel", IsCancel = true };
 
     /// <param name="lastLines">各側（左・中央・右）の最後の行番号。表示していない側は -1。</param>
     /// <param name="lastDifference">差異の数。</param>
@@ -48,13 +48,13 @@ internal sealed class GoToDialog : Window
         top.Children.Add(Range); top.Children.Add(Number);
         var files = Group(UiText.Phrase("File"), Left, Middle, Right);
         var what = Group(UiText.Phrase("Go to what"), Line, Difference);
-        var buttons = new StackPanel { Spacing = 6, Width = 100, VerticalAlignment = VerticalAlignment.Bottom };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
         buttons.Children.Add(GoButton); buttons.Children.Add(CancelButton);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 10, 0, 0) };
-        row.Children.Add(files); row.Children.Add(what); row.Children.Add(buttons);
-        var root = new StackPanel { Margin = new Thickness(12) };
+        row.Children.Add(files); row.Children.Add(what);
+        var root = new StackPanel();
         root.Children.Add(top); root.Children.Add(row);
-        Content = root;
+        DialogChrome.Apply(this, root, buttons);
 
         foreach (var radio in new[] { Left, Middle, Right, Line, Difference }) radio.IsCheckedChanged += (_, _) => UpdateState();
         Number.TextChanged += (_, _) => UpdateState();

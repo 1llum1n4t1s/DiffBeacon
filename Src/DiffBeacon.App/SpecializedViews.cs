@@ -120,7 +120,7 @@ public static partial class SpecializedViews
             catch (Exception ex)
             {
                 if (TopLevel.GetTopLevel(button) is Window owner)
-                { var dialog = new Window { Title = "操作エラー", Width = 500, Height = 180, Content = new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20) } }; await dialog.ShowDialog(owner); }
+                { var dialog = new Window { Title = "操作エラー", Width = 500, Height = 222 }; DialogChrome.Apply(dialog, new TextBlock { Text = ex.Message, TextWrapping = TextWrapping.Wrap }, largeText: true); await dialog.ShowDialog(owner); }
             }
             finally { button.IsEnabled = true; }
         };

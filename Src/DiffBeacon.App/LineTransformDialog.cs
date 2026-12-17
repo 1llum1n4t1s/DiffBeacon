@@ -46,7 +46,6 @@ internal sealed class LineTransformDialog : Window
         _rules = rules.ToList(); _project = project;
         Title = "行変換"; Width = MinWidth = 720; Height = MinHeight = 550;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var root = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("*,Auto") };
         var fields = new StackPanel { Spacing = 8 };
         fields.Children.Add(new TextBlock
         {
@@ -82,14 +81,13 @@ internal sealed class LineTransformDialog : Window
         _up = AddButton(actions, "LineTransformUp", "↑", () => Move(-1));
         _down = AddButton(actions, "LineTransformDown", "↓", () => Move(1));
         fields.Children.Add(actions); fields.Children.Add(RuleList); fields.Children.Add(Error);
-        root.Children.Add(new ScrollViewer { Name = "LineTransformScroll", Content = fields });
         var footer = new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8, Margin = new Thickness(0, 12, 0, 0)
+            Spacing = 8
         };
-        footer.Children.Add(Cancel); footer.Children.Add(Accept); Grid.SetRow(footer, 1); root.Children.Add(footer);
-        Content = root;
+        footer.Children.Add(Cancel); footer.Children.Add(Accept);
+        DialogChrome.Apply(this, new ScrollViewer { Name = "LineTransformScroll", Content = fields }, footer);
         Cancel.Click += (_, _) => { if (!_closed) Close(null); };
         Accept.Click += (_, _) => Apply();
         Closed += (_, _) => { _closed = true; Accept.IsEnabled = false; };
