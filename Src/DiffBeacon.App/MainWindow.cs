@@ -450,6 +450,7 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         root.Children.Add(_views);
         Content = root;
         InitializeFolderView();
+        foreach (var box in new[] { LeftPath, BasePath, RightPath, _fileFilter }) PathText.OnCommit(box, TrimPathBox);
         CompareButton.Click += async (_, _) => await GuardAsync(async () =>
         {
             try { await ComparePathsAsync(); }
@@ -487,8 +488,19 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
     }
     private ComparisonOptions Options() => new() { IgnoreCase = _ignoreCase.IsChecked == true, IgnoreWhitespace = _ignoreSpace.IsChecked == true, IgnoreBlankLines = _ignoreBlank.IsChecked == true, IgnoreNumbers = _ignoreNumbers.IsChecked == true, CommentSyntax = (CommentSyntax)_comments.SelectedIndex, Whitespace = (WhitespaceMode)_whitespace.SelectedIndex, InlineCharacterLevel = _inlineDiffLevel.SelectedIndex != 1, BreakOnSeparators = _breakOnSeparators.IsChecked == true, WordBreakSeparators = _wordBreakSeparators.Text ?? "", SubstitutionRules = _substitutions, LineTransformRules = Array.AsReadOnly(_projectMetadata.LineTransformRules.ToArray()), LineTransformTimestampEnvironment = LineTransformTimestampEnvironments.ForRules(_projectMetadata.LineTransformRules), LineTransformStringEnvironment = LineTransformStringEnvironments.ForRules(_projectMetadata.LineTransformRules), LineTransformLogEnvironment = LineTransformLogEnvironments.Trace, LineTransformListEnvironment = LineTransformListEnvironments.Create(LineTransformLogEnvironments.Trace, _projectMetadata), TableColumnIgnoreRules = Array.AsReadOnly(_projectMetadata.TableColumnIgnoreRules.ToArray()), TableColumnRangeRules = Array.AsReadOnly(_projectMetadata.TableColumnRangeRules.ToArray()), IgnoreLinePattern = string.IsNullOrWhiteSpace(_ignoreRegex.Text) ? null : _ignoreRegex.Text, DetectMovedBlocks = (_owner as MainWindow)?.DetectMovedBlocks == true };
 
+    // 内包項目の側は欄がパスではなく表示名なので触らない。
+    private void TrimPathBox(TextBox box)
+    {
+        var archive = box == LeftPath ? _projectMetadata.LeftArchiveInput
+            : box == BasePath ? _projectMetadata.BaseArchiveInput
+            : box == RightPath ? _projectMetadata.RightArchiveInput
+            : null;
+        if (archive is null) PathText.Trim(box);
+    }
+
     public async Task ComparePathsAsync()
     {
+        foreach (var box in new[] { LeftPath, BasePath, RightPath, _fileFilter }) TrimPathBox(box);
         try { await ComparePathsAsyncCore(); }
         finally { _selectFilesPinned = false; HideSelectFiles(); UpdateComparisonToolbarHeight(); (_owner as MainWindow)?.RefreshSessionHeaders(); }
     }
@@ -911,6 +923,7 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
     }
     private async Task SaveProjectAsync()
     {
+        foreach (var box in new[] { LeftPath, BasePath, RightPath, _fileFilter }) TrimPathBox(box);
         var path = await SavePathAsync("比較プロジェクトを保存", "comparison.diffbeacon.json");
         if (path is null) return;
         if (_owner is MainWindow window) await window.SaveWorkspaceAsync(path);
@@ -935,7 +948,7 @@ public sealed partial class ComparisonPane : UserControl, IDisposable
         var selected = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "実行する比較ツールを選択" });
         if (selected.Count == 0 || selected[0].TryGetLocalPath() is not string executable) return;
         var id = "external-" + _providers.Providers.Count();
-        var format = string.IsNullOrWhiteSpace(_externalFormat.Text) ? "text" : _externalFormat.Text;
+        var format = string.IsNullOrWhiteSpace(_externalFormat.Text) ? "text" : _externalFormat.Text.Trim();
         _providers.Register(new ExecutableComparisonProvider(id, executable, [format]));
         _provider.ItemsSource = _providers.Providers.Select(x => x.Id).ToArray(); _provider.SelectedItem = id;
         _mode.SelectedIndex = 8;

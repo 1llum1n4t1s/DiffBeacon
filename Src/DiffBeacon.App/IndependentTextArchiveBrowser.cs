@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using DiffBeacon.Core;
 using DiffBeacon.Providers;
 
 namespace DiffBeacon.App;
@@ -119,6 +120,7 @@ internal sealed class IndependentTextArchiveBrowser : UserControl, IDisposable
         body.Children.Add(scroll); Grid.SetRow(Entries, 1); body.Children.Add(Entries); Grid.SetRow(_status, 2); body.Children.Add(_status); Content = body;
 
         Kind.SelectionChanged += (_, _) => ResetInput();
+        PathText.OnCommit(RootPath, box => { if (KindName == "Physical") PathText.Trim(box); });
         // 遅延TextChangedは初期root設定も通知するため、同期の値変更だけで経路を破棄する。
         RootPath.PropertyChanged += (_, args) => { if (args.Property == TextBox.TextProperty) ResetInput(); };
         ReadOnly.IsCheckedChanged += (_, _) => OptionsChanged();
@@ -328,7 +330,7 @@ internal sealed class IndependentTextArchiveBrowser : UserControl, IDisposable
 
     private string AbsolutePath()
     {
-        var value = RootPath.Text ?? "";
+        var value = PathInput.Trim(RootPath.Text);
         if (!Path.IsPathFullyQualified(value) || Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
             throw new InvalidDataException("物理入力には絶対ファイルパスを指定してください。");
         return Path.GetFullPath(value);

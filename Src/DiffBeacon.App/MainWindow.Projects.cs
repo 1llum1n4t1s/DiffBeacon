@@ -462,7 +462,7 @@ public sealed partial class ComparisonPane
                 StructuredComparer.ParseDelimited("", delimiterValue ?? ',', quoteValue ?? '"', multiline.IsChecked == true);
                 _tableSyntax = null;
                 InvalidateFolderCopy();
-                _projectMetadata = project with { LeftDescription = left.Text, BaseDescription = middle.Text, RightDescription = right.Text,
+                _projectMetadata = project with { LeftDescription = left.Text?.Trim(), BaseDescription = middle.Text?.Trim(), RightDescription = right.Text?.Trim(),
                     LeftReadOnly = project.LeftArchiveInput is not null || leftRo.IsChecked == true,
                     BaseReadOnly = project.BaseArchiveInput is not null || baseRo.IsChecked == true,
                     RightReadOnly = project.RightArchiveInput is not null || rightRo.IsChecked == true,

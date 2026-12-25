@@ -243,10 +243,11 @@ public static partial class SpecializedViews
                 syncing = false;
             }
             box.AttachedToVisualTree += (_, _) => Load();
+            PathText.OnCommit(box, commandBox => commandBox.Text = commandBox.Text?.Trim());
             box.TextChanged += (_, _) =>
             {
                 if (syncing || TopLevel.GetTopLevel(this) is not MainWindow window) return;
-                window.OcrCommand = box.Text ?? "";
+                window.OcrCommand = (box.Text ?? "").Trim();
             };
             return box;
         }
@@ -271,7 +272,7 @@ public static partial class SpecializedViews
                     await ImagePngStore.SaveUnprotectedPngAsync(temporary, _editSession.CaptureFrame(pane), _lifetime.Token);
                     source = temporary;
                 }
-                var text = await PlatformOcr.RecognizeAsync(source, string.IsNullOrWhiteSpace(command) ? null : command, _lifetime.Token);
+                var text = await PlatformOcr.RecognizeAsync(source, string.IsNullOrWhiteSpace(command) ? null : command.Trim(), _lifetime.Token);
                 if (_disposed || generation != _generation || pane >= _paths.Length || !string.Equals(_paths[pane], path, StringComparison.Ordinal)) return;
                 var flat = text.Replace("\r", " ").Replace("\n", " ");
                 _status.Text = "文字認識: " + flat;
